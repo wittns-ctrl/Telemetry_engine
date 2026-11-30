@@ -52,6 +52,9 @@ type Config struct {
 	// The owner switches location on per PC on the website; false here
 	// blocks it on this PC whatever the website says.
 	LocationAllowed bool   `json:"location_allowed"`
+	// Install new agent versions by themselves, only when signed with
+	// Lectio's release key (package update). false: update by hand.
+	AutoUpdate bool `json:"auto_update"`
 	DashboardURL    string `json:"dashboard_url"`
 
 	// Set when the PC is linked to an account (lectio-agent link).
@@ -71,6 +74,7 @@ func Defaults() Config {
 		APIURL:               DefaultAPI,
 		NotificationsEnabled: true,
 		LocationAllowed:      true,
+		AutoUpdate:           true,
 		DashboardURL:         DefaultDashboard,
 		IntervalSeconds:      5,
 		BatchSize:            12,

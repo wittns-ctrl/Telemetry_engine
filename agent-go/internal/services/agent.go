@@ -42,6 +42,8 @@ type Agent struct {
 	// Removed is called once when the server says the owner removed this PC
 	// from their account (optional).
 	Removed func()
+	// Updates installs newer signed versions by itself (package update); nil: off.
+	Updates func() FixRunner
 
 	started time.Time
 }
@@ -148,6 +150,11 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.Incidents != nil {
 		start("incidents", a.Incidents(client).Run, ctx)
+	}
+	if a.Updates != nil {
+		if u := a.Updates(); u != nil {
+			start("updates", u.Run, ctx)
+		}
 	}
 
 	a.Log.Info("agent started", "api", cfg.APIURL, "interval", cfg.Interval().String(), "version", a.Version)

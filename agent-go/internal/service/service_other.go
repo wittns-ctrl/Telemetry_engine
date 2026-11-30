@@ -24,3 +24,7 @@ func Stop() error                               { return errUnsupported }
 func State() (string, error)                    { return "", errUnsupported }
 func InstalledExe() string                      { return "" }
 func Run(func(ctx context.Context) error) error { return errUnsupported }
+
+func ReplaceInstalled(string) error { return errUnsupported }
+func CleanOld()                     {}
+func RunningInstalled() bool        { return false }

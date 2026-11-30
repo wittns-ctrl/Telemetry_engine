@@ -5,6 +5,17 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.6.0 — 2026-11-30
+
+### Added
+- **Automatic updates.** Every 6 hours the agent checks GitHub's latest
+  release. A newer version is installed by itself, only if it carries a
+  signature (`lectio-agent.exe.sig`) made with Lectio's private release key for
+  exactly that version and file; tampered, unsigned or older releases are
+  refused. The service restarts on the new version about 10 seconds later;
+  readings waiting on the PC are kept. `"auto_update": false` in agent.json
+  turns it off. Agents before 1.6.0 need this release installed by hand once.
+
 ## Agent 1.5.2 — 2026-11-30
 
 ### Fixed

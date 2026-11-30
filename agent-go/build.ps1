@@ -11,7 +11,11 @@
 param(
     [string]$Api = "http://localhost:8000",
     [string]$Site = "",
-    [string]$Version = "1.0.0"
+    [string]$Version = "1.0.0",
+    # Lectio's private release signing key (never inside the project). With
+    # it, dist\lectio-agent.exe.sig is written: installed agents only update
+    # themselves to releases that carry a valid one.
+    [string]$SigningKey = "$env:USERPROFILE\.lectio\agent-signing.key"
 )
 if (-not $Site) {
     $Site = if ($Api -match '^http://(localhost|127\.0\.0\.1)') { "http://localhost:5173" } else { "https://getlectio.vercel.app" }
@@ -26,6 +30,14 @@ $flags = "-s -w -X main.version=$Version -X lectio/agent/internal/config.Default
 $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
 go build -trimpath -ldflags $flags -o dist\lectio-agent.exe .\cmd\lectio-agent
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
+
+Remove-Item dist\lectio-agent.exe.sig -ErrorAction SilentlyContinue
+if (Test-Path $SigningKey) {
+    go run ./cmd/lectio-sign -key $SigningKey -version $Version dist\lectio-agent.exe
+    if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+} else {
+    Write-Warning "No signing key at ${SigningKey}: this build has no .sig, so installed agents won't update to it by themselves."
+}
 
 New-Item -ItemType Directory -Force ..\downloads | Out-Null
 Copy-Item dist\lectio-agent.exe ..\downloads\lectio-agent.exe -Force

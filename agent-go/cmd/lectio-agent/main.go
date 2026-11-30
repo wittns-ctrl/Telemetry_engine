@@ -35,7 +35,10 @@ import (
 	"lectio/agent/internal/notify"
 	"lectio/agent/internal/service"
 	"lectio/agent/internal/services"
+	"lectio/agent/internal/update"
 )
+
+var errRestartForUpdate = errors.New("restarting to run the updated agent")
 
 // version is set at build time: -ldflags "-X main.version=1.0.0"
 var version = "dev"
@@ -351,8 +354,23 @@ func agentRun(ctx context.Context, console bool) error {
 		}
 		lastLocation = now
 	}
+	// A newer signed version was installed: stop, and Windows starts the
+	// service again (on the new program) 10 seconds later.
+	updatedCh := make(chan struct{})
+	var updatedOnce sync.Once
 	agent := &services.Agent{
 		Removed: func() { close(removedCh); stopForRemoval() },
+		Updates: func() services.FixRunner {
+			if !cfg.AutoUpdate || !service.RunningInstalled() {
+				return nil // turned off, or running in a window ("run"): update by hand
+			}
+			service.CleanOld() // the program an earlier update replaced
+			return &update.Checker{
+				Version: version, PublicKey: update.PublicKey, Dir: filepath.Join(dir, "update"),
+				Install: service.ReplaceInstalled, Log: log.With("component", "updates"),
+				Restart: func() { updatedOnce.Do(func() { close(updatedCh); stopForRemoval() }) },
+			}
+		},
 		Config: cfg, Log: log, Version: version,
 		Fixes: func(c *api.Client) services.FixRunner {
 			return &fixes.Worker{Client: c, Runner: fixes.NewRunner(), Ask: fixes.AskOnPC, Dir: dir, Log: log.With("component", "fixes"),
@@ -383,6 +401,9 @@ func agentRun(ctx context.Context, console bool) error {
 	select {
 	case <-removedCh:
 		return afterRemoval(cfg, dir, log)
+	case <-updatedCh:
+		log.Info("restarting to run the updated agent")
+		return errRestartForUpdate // non-zero exit: Windows restarts the service
 	default:
 		return runErr
 	}
