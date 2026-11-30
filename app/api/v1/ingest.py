@@ -53,6 +53,11 @@ async def get_ingest_device(
         if device is not None and device.is_active:
             await cache.set(device_key_key(key_hash), device.model_dump_json(), settings.CACHE_DEVICE_TTL_SECONDS)
     if device is None or not device.is_active:
+        # Removed by its owner on the website: say so (410), so the agent asks
+        # the person at the PC whether to uninstall itself.
+        from app.models.removed_device import RemovedDevice
+        if device is None and await RemovedDevice.find_one(RemovedDevice.ingest_key_hash == key_hash):
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail="This PC was removed from its Lectio account")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or revoked device key",
@@ -92,13 +97,13 @@ async def ingest_snapshot(
     snapshot.timestamp = ts
 
     stored = await store_readings(device, [(None, snapshot)])
-    record, _ = stored.stored[0]
+    record = stored.stored[0][0] if stored.stored else None
 
     # This endpoint's reply includes the alert count, so it checks right away.
     alerts = await ingest_processor.process(
         Job(str(device.user_id), str(device.id), device.device_name, [snapshot], 0.0)
     )
-    return TelemetryIngestResponse(snapshot_id=str(record["_id"]), alerts_triggered=len(alerts))
+    return TelemetryIngestResponse(snapshot_id=str(record["_id"]) if record else None, alerts_triggered=len(alerts))
 
 
 # ------------------------------------------------------------------ batches
@@ -168,7 +173,10 @@ async def ingest_batch(
         readings.append((reading.event_id, snapshot))
 
     stored = await store_readings(device, readings)
-    await ingest_processor.submit(device, [snapshot for _, snapshot in stored.stored])
+    # Every new reading is checked for alerts and shown live, saved or not.
+    new = stored.new_readings()
+    if new:
+        await ingest_processor.submit(device, new)
 
     return IngestBatchResponse(
         received=len(batch.readings),

@@ -15,6 +15,9 @@ import {
   cancelFix,
   undoFix,
 } from "../services/api";
+import { onFeed } from "../services/feed";
+import { usePcState } from "./pcState";
+import { PausedBanner } from "./PausedBanner";
 import { Card, Head, Chip, Ico, Empty, LineGraph, Tabs } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FixHistory } from "./fixes";
@@ -54,7 +57,10 @@ const pointOf = (snap) => ({
 });
 
 /** A device counts as online when it reported within the last two minutes. */
-const isOnline = (device) => Boolean(device.last_seen) && Date.now() - new Date(device.last_seen).getTime() < 120000;
+// The server's status wins (agent stopped, shut down...); older servers send none.
+const STOPPED = new Set(["agent_stopped", "pc_off", "asleep", "offline"]);
+const isOnline = (device) => !STOPPED.has(device.status)
+  && Boolean(device.last_seen) && Date.now() - new Date(device.last_seen).getTime() < 120000;
 
 /** How to connect a PC: download the agent and run it. Shown when there are no devices or on "Add a device". */
 export function AddDevice({ onRefresh, waiting = false }) {
@@ -199,9 +205,12 @@ function AiScriptsSwitch({ device, onSaved }) {
   const toggle = async () => {
     setSaving(true);
     setError(null);
+    // Shown at once; put back if the server says no.
+    onSaved({ ...device, ai_scripts_enabled: !on });
     try {
       onSaved(await updateDevice(device.id, { ai_scripts_enabled: !on }));
     } catch (err) {
+      onSaved({ ...device, ai_scripts_enabled: on });
       setError(err.message);
     } finally {
       setSaving(false);
@@ -259,9 +268,11 @@ export function ExactLocation({ device, onSaved }) {
   const toggle = async () => {
     setSaving(true);
     setError(null);
+    onSaved({ ...device, location_enabled: !on }); // shown at once; put back on failure
     try {
       onSaved(await updateDevice(device.id, { location_enabled: !on }));
     } catch (err) {
+      onSaved({ ...device, location_enabled: on });
       setError(err.message);
     } finally {
       setSaving(false);
@@ -323,6 +334,12 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   // Removing a device (asked first in a dialog).
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  // Refresh: reloads the list and everything about the selected PC, and
+  // reconnects its live feed.
+  const [reloadKey, setReloadKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState(null);
+
   const wsRef = useRef(null);
   const reconnectRef = useRef(null);
   const attemptsRef = useRef(0);
@@ -344,6 +361,31 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   useEffect(() => {
     loadDevices();
   }, [loadDevices]);
+
+  const refreshAll = useCallback(async () => {
+    setRefreshing(true);
+    attemptsRef.current = 0;
+    await loadDevices();
+    setReloadKey((k) => k + 1);
+    setRefreshedAt(Date.now());
+    setRefreshing(false);
+  }, [loadDevices]);
+
+  // Changes pushed by the server: a PC's settings (from any open page), its
+  // status (agent stopped, back online) and PCs removed elsewhere.
+  useEffect(() => onFeed((msg) => {
+    if (msg.type === "device" && msg.device) {
+      setDevices((list) => list.map((d) => (d.id === msg.device.id ? { ...d, ...msg.device } : d)));
+    } else if (msg.type === "device_status") {
+      setDevices((list) => list.map((d) => (d.id === msg.device_id ? { ...d, status: msg.status, status_since: msg.since } : d)));
+    } else if (msg.type === "device_removed") {
+      setDevices((list) => {
+        const rest = list.filter((d) => d.id !== msg.device_id);
+        setSelectedId((current) => (current === msg.device_id ? rest[0]?.id || null : current));
+        return rest;
+      });
+    }
+  }), []);
 
   // Add or replace one fix (from the API or the live socket), newest first.
   const upsertFix = useCallback((fix) => {
@@ -377,10 +419,13 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   useEffect(() => {
     if (!selectedId) return undefined;
     let cancelled = false;
-    setSnapshot(null);
-    setHistory([]);
-    setAlerts([]);
-    setFixes([]);
+    if (selectedIdRef.current !== selectedId) {
+      // Another PC: start clean. A refresh keeps what's shown until the new data arrives.
+      setSnapshot(null);
+      setHistory([]);
+      setAlerts([]);
+      setFixes([]);
+    }
     setFixesError(null);
     setFixActionError(null);
     selectedIdRef.current = selectedId;
@@ -405,7 +450,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, pushPoint, loadFixes]);
+  }, [selectedId, pushPoint, loadFixes, reloadKey]);
 
   // Live socket for the selected device.
   useEffect(() => {
@@ -471,7 +516,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
       clearTimeout(reconnectRef.current);
       if (wsRef.current) wsRef.current.close();
     };
-  }, [selectedId, pushPoint, upsertFix]);
+  }, [selectedId, pushPoint, upsertFix, reloadKey]);
 
   // While a fix is on its way, check every few seconds in case a live update is missed.
   const pendingFix = fixes.some((f) => f.status === "queued" || f.status === "running");
@@ -508,6 +553,8 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   };
 
   const selected = devices.find((d) => d.id === selectedId);
+  // Agent stopped, PC off or silent (option A): banner, grey "Paused" readings.
+  const pc = usePcState(selected, snapshot?.timestamp || selected?.last_seen);
 
   if (loadingDevices && !devices.length) {
     return <div className="page"><Card className="pad f1 col"><Empty title="Loading devices…" /></Card></div>;
@@ -541,7 +588,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
         <div className="col dev-list">
           {devices.map((d) => {
             const on = d.id === selectedId;
-            const online = on ? live || isOnline(d) : isOnline(d);
+            const online = on ? !pc.paused && (live || isOnline(d)) : isOnline(d);
             return (
               <button key={d.id} type="button" className={cx("dev", on && "on")} aria-pressed={on} onClick={() => setSelectedId(d.id)}>
                 <span className="row ac" style={{ gap: "calc(6 * var(--u))" }}>
@@ -569,13 +616,19 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
           {selected && (
             <div className="row ac wrap">
               <b className="t9">{selected.device_name}</b>
-              <Chip tone={live ? undefined : "n"}>{live ? "Live" : socketState === "connecting" ? "Connecting…" : "Offline"}</Chip>
+              {pc.paused
+                ? <span className="chip paused">Offline</span>
+                : <Chip tone={live ? undefined : "n"}>{live ? "Live" : socketState === "connecting" ? "Connecting…" : "Offline"}</Chip>}
               <span className="sub">
                 {selected.os_info ? `${selected.os_info} · ` : ""}
-                {live && snapshot ? "reporting now" : `last seen ${timeAgo(snapshot?.timestamp || selected.last_seen)}`}
+                {live && snapshot && !pc.paused ? "reporting now" : `last seen ${timeAgo(snapshot?.timestamp || selected.last_seen)}`}
               </span>
               <span className="row ac r" style={{ gap: "calc(3 * var(--u))" }}>
-                <button type="button" className="vd" onClick={loadDevices} disabled={loadingDevices}>Refresh</button>
+                {refreshedAt && !refreshing && <span className="sub" role="status">Updated {timeAgo(new Date(refreshedAt).toISOString())}</span>}
+                <button type="button" className="vd ic" onClick={refreshAll} disabled={refreshing} aria-busy={refreshing}>
+                  <RefreshCw strokeWidth={1.9} aria-hidden="true" className={cx(refreshing && "spin")} />
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </button>
                 <button type="button" className="vd" onClick={() => setConfirmRemove(true)}>
                   Remove
                 </button>
@@ -599,7 +652,10 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
                 <li>All of this PC&apos;s readings</li>
                 <li>Its alerts and fix history</li>
               </ul>
-              <p>If the agent is still running there, Lectio stops accepting it. To add the PC again, run the agent and sign in.</p>
+              <p>
+                The next time {selected.device_name} is on, it asks whoever is using it whether to uninstall the
+                Lectio agent. To add the PC again later, run the agent on it and sign in.
+              </p>
             </ConfirmDialog>
           )}
 
@@ -630,6 +686,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
             />
           ) : (
           <>
+          <PausedBanner state={pc} />
           {!snapshot ? (
             <Card className="pad col">
               <Empty title="No readings yet">
@@ -637,7 +694,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
               </Empty>
             </Card>
           ) : (
-            <>
+            <div className={cx("col", pc.paused && "paused-zone")} style={{ gap: "inherit", flex: 1 }}>
               <div className="g4" style={{ gap: "calc(6 * var(--u))" }}>
                 <div className="card mini dk"><span>Processor busy</span><b>{fmt(cpu.utilization_percent, 0, "%")}</b><small>{fmt(cpu.package_temperature_c ?? cpu.core_temperature_c, 0, "°C")} · {fmt(cpu.clock_speed_ghz, 2, " GHz")}</small></div>
                 <div className="card mini gy"><span>Graphics busy</span><b>{fmt(gpu.utilization_percent, 0, "%")}</b><small className="cut">{fmt(gpu.core_temperature_c, 0, "°C")}{gpu.gpu_name ? ` · ${gpu.gpu_name}` : ""}</small></div>
@@ -648,7 +705,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
               <Card className="chart" style={{ flex: 1, minHeight: "calc(104 * var(--u))" }}>
                 <Head icon={ChartLine} title="Live readings">
                   <span className="sub">Last {history.length} readings</span>
-                  {live && <Chip>Live</Chip>}
+                  {live && !pc.paused && <Chip>Live</Chip>}
                 </Head>
                 <div className="ch-bar">
                   <div className="tabs" aria-hidden="true">
@@ -663,7 +720,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
                   summary={`CPU, GPU and RAM use over the last ${history.length} readings`}
                 />
               </Card>
-            </>
+            </div>
           )}
 
           {selected && (

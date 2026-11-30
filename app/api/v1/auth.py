@@ -41,6 +41,8 @@ from app.core.security import (
 )
 from app.core.config import settings
 from app.api.deps import get_current_user
+from app.core.cache import cache, user_key
+from app.services import account_events
 from app.services.email import email_service, send_in_background
 from beanie import PydanticObjectId
 
@@ -450,21 +452,26 @@ async def update_profile(
     profile_update: UserUpdate,
     current_user: User = Depends(get_current_user)
 ):
-    """Update user profile."""
+    """Update user profile. Only the fields sent are written ($set), so a
+    cached copy of the account can never put back older values, and every open
+    page is told at once."""
+    changes = {}
     if profile_update.full_name is not None:
-        current_user.full_name = profile_update.full_name
-        current_user.updated_at = datetime.now(timezone.utc)
-
+        changes["full_name"] = profile_update.full_name
     if profile_update.email_alerts is not None:
-        current_user.email_alerts = profile_update.email_alerts
-        current_user.updated_at = datetime.now(timezone.utc)
-
+        changes["email_alerts"] = profile_update.email_alerts
     if profile_update.fix_level is not None:
-        current_user.fix_level = profile_update.fix_level
-        current_user.updated_at = datetime.now(timezone.utc)
-    
-    await current_user.save()
-    
+        changes["fix_level"] = profile_update.fix_level
+    if changes:
+        changes["updated_at"] = datetime.now(timezone.utc)
+        await User.get_pymongo_collection().update_one({"_id": current_user.id}, {"$set": {
+            k: (v.value if hasattr(v, "value") else v) for k, v in changes.items()}})
+        await cache.delete(user_key(current_user.id))
+        for k, v in changes.items():
+            setattr(current_user, k, v)
+        await account_events.announce(current_user.id, {
+            "type": "user", "user": user_response(current_user).model_dump(mode="json")})
+
     return user_response(current_user)
 
 

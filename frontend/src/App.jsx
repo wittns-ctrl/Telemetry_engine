@@ -21,6 +21,8 @@ import { AuthPage } from './components/AuthPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { AlertPopup } from './components/AlertPopup';
 import { AlertsModal } from './components/AlertsModal';
+import { onFeed } from './services/feed';
+import { ConnectionStrip } from './components/ConnectionStrip';
 import { LogOut, PenLine } from 'lucide-react';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
@@ -29,7 +31,7 @@ import Landing from './pages/Landing';
 import { PrivacyPage, TermsPage } from './pages/Legal';
 
 import {
-  fetchOpenAlertCount,
+  fetchUnreadAlertCount,
   ALERTS_CHANGED_EVENT,
   fetchCurrentUser,
   logoutUser,
@@ -71,6 +73,10 @@ function takeLinkedAlert() {
 function App() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
+  // Account settings changed on another open page: show them here too.
+  useEffect(() => onFeed((msg) => {
+    if (msg.type === 'user' && msg.user) setUser((prev) => (prev ? { ...prev, ...msg.user } : prev));
+  }), []);
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAccessToken()));
   // The access token isn't stored, so a page load first trades the refresh
   // cookie for one. Until that answers, show nothing rather than flash the
@@ -117,18 +123,20 @@ function App() {
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const toggleSidebar = useCallback(() => setSidebarExpanded((prev) => !prev), []);
 
-  // Open alerts across all the user's PCs, for the bell in the header.
+  // Unread alerts across all the user's PCs, for the bell in the header. New
+  // alerts and "Mark all as read" (on any open page) update it at once.
   const [openAlerts, setOpenAlerts] = useState(0);
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let cancelled = false;
-    const load = () => fetchOpenAlertCount()
+    const load = () => fetchUnreadAlertCount()
       .then((n) => { if (!cancelled) setOpenAlerts(n); })
       .catch(() => {});
     load();
     const timer = setInterval(load, 30000);
     window.addEventListener(ALERTS_CHANGED_EVENT, load);
-    return () => { cancelled = true; clearInterval(timer); window.removeEventListener(ALERTS_CHANGED_EVENT, load); };
+    const stop = onFeed((msg) => { if (msg.type === 'alerts' || msg.type === 'alerts_read') load(); });
+    return () => { cancelled = true; clearInterval(timer); stop(); window.removeEventListener(ALERTS_CHANGED_EVENT, load); };
   }, [isAuthenticated, activeNav]);
 
   // Load initial metadata
@@ -220,6 +228,7 @@ function App() {
               onDashboardTab={(tab) => { setDashboardTab(tab); goTo('dashboard'); }}
             />
 
+            <ConnectionStrip />
             <main className="page" aria-label={activeItem.label}>
               <Suspense fallback={<div className="empty" role="status">Loading…</div>}>
                 {activeNav === 'dashboard' && <Dashboard onNavigate={goTo} tab={dashboardTab} onTabChange={setDashboardTab} />}

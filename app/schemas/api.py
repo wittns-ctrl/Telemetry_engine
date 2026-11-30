@@ -47,6 +47,8 @@ class DeviceResponse(BaseModel):
     ai_scripts_enabled: bool = Field(False, description="The owner lets Lectio AI's scripts run on this PC")
     location: Optional[DeviceLocation] = Field(None, description="The latest position, while location is on")
     is_active: bool = Field(True, description="Whether device is actively reporting")
+    status: str = Field("never", description="online, agent_stopped, pc_off, asleep, offline or never (app/services/pc_status.py)")
+    status_since: Optional[datetime] = Field(None, description="When the PC stopped reporting, unless online")
     created_at: datetime = Field(..., description="Device registration timestamp")
     
     model_config = ConfigDict(from_attributes=True)
@@ -108,7 +110,7 @@ class TelemetryIngestResponse(BaseModel):
     """Response for an accepted telemetry snapshot."""
 
     status: str = "accepted"
-    snapshot_id: str
+    snapshot_id: Optional[str] = Field(None, description="Id of the saved reading; empty when this one was only checked and shown live (one reading a minute is saved)")
     alerts_triggered: int = 0
 
 
@@ -190,6 +192,8 @@ class AlertResponse(BaseModel):
     created_at: datetime = Field(..., description="Alert creation timestamp")
     resolved_at: Optional[datetime] = Field(None, description="Alert resolution timestamp")
     resolved_reason: Optional[str] = Field(None, description="Why it closed: recovered, no_reading or closed_by_user")
+    last_breach_at: Optional[datetime] = Field(None, description="When the reading was last over its limit")
+    read_at: Optional[datetime] = Field(None, description="When the owner read it; empty while unread")
     
     model_config = ConfigDict(from_attributes=True)
 

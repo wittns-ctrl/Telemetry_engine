@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -44,6 +45,8 @@ const (
 var (
 	// ErrUnauthorized: the device key was rejected (PC deleted or re-linked elsewhere).
 	ErrUnauthorized = errors.New("the server rejected this PC's device key")
+	// ErrRemoved: the owner removed this PC from their account on the website (410).
+	ErrRemoved = errors.New("this PC was removed from its Lectio account")
 	// ErrRejected: the server refused the request itself (4xx); retrying won't help.
 	ErrRejected  = errors.New("the server refused the request")
 	fixRequestID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -92,6 +95,19 @@ type Client struct {
 	deviceKey string
 	Version   string
 	noGzip    atomic.Bool // the server refused a compressed body once
+
+	onRemoved   func()
+	removedOnce sync.Once
+}
+
+// OnRemoved sets what to do (once) when the server says this PC was removed
+// from its account. It runs in its own goroutine.
+func (c *Client) OnRemoved(f func()) { c.onRemoved = f }
+
+func (c *Client) removed() {
+	if c.onRemoved != nil {
+		c.removedOnce.Do(func() { go c.onRemoved() })
+	}
 }
 
 // New returns a client for the API at base (e.g. https://api.example.com).
@@ -194,6 +210,10 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 	if resp.StatusCode == http.StatusUnauthorized && auth == "" && c.deviceKey != "" {
 		return ErrUnauthorized
 	}
+	if resp.StatusCode == http.StatusGone && auth == "" && c.deviceKey != "" {
+		c.removed()
+		return ErrRemoved
+	}
 	if resp.StatusCode != want {
 		return &StatusError{Code: resp.StatusCode, Body: snippet(raw), compressed: compressed}
 	}
@@ -265,6 +285,12 @@ func (c *Client) DailyCheck(ctx context.Context, req models.DailyCheck) (models.
 	var out models.DailyCheckReply
 	err := c.do(ctx, http.MethodPost, "/api/v1/agent/daily-check", nil, req, nil, "", http.StatusOK, &out)
 	return out, err
+}
+
+// RemoveThisPC deletes this PC (and everything it sent) from its account:
+// the agent is being uninstalled and the person at the PC agreed.
+func (c *Client) RemoveThisPC(ctx context.Context) error {
+	return c.do(ctx, http.MethodDelete, "/api/v1/agent/device", nil, nil, nil, "", http.StatusNoContent, nil)
 }
 
 // Goodbye says the PC is shutting down, going to sleep or stopping the agent.

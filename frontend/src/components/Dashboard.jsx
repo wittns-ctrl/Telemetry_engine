@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Flame, HeartPulse, ListTree, ShieldCheck, WifiOff } from "lucide-react";
+import { Check, Flame, HeartPulse, ListTree, ShieldCheck } from "lucide-react";
 import {
   fetchDeviceAlerts,
   fetchDevices,
@@ -8,6 +8,8 @@ import {
   refreshAccessToken,
   telemetrySocketUrl,
 } from "../services/api";
+import { usePcState } from "./pcState";
+import { PausedBanner } from "./PausedBanner";
 import { HealthSummary } from "./HealthSummary";
 import { SecurityCard } from "./SecurityCard";
 import { DailyReportCard } from "./DailyReportCard";
@@ -193,62 +195,6 @@ function useTelemetry(period, onAlerts) {
   return { ...state, retryNow };
 }
 
-// How long the live connection may be down before the dashboard says so; a
-// short drop reconnects on its own and isn't worth a notice.
-const OFFLINE_AFTER_MS = 8000;
-
-/**
- * True when live monitoring is off because of the connection: the browser
- * reports no network, or the live connection has been down a while (Wi-Fi
- * with no internet still counts as "online" to the browser).
- */
-function useOffline(live, retryNow) {
-  const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [stalled, setStalled] = useState(false);
-
-  useEffect(() => {
-    const on = () => { setOnline(true); retryNow(); };
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, [retryNow]);
-
-  useEffect(() => {
-    if (live) {
-      setStalled(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setStalled(true), OFFLINE_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [live]);
-
-  return !online || stalled;
-}
-
-/** Option C: a dark notice in the corner asking for an internet connection. */
-function OfflineNotice({ onRetry }) {
-  const [trying, setTrying] = useState(false);
-  useEffect(() => {
-    if (!trying) return undefined;
-    const timer = setTimeout(() => setTrying(false), 3000);
-    return () => clearTimeout(timer);
-  }, [trying]);
-  return (
-    <div className="net-off" role="status">
-      <WifiOff strokeWidth={2} aria-hidden="true" />
-      <span>No internet. Connect for live monitoring.</span>
-      <button type="button" onClick={() => { setTrying(true); onRetry(); }} disabled={trying}>
-        {trying ? "Trying…" : "Try again"}
-      </button>
-    </div>
-  );
-}
-
-/** A reading's values over the period, with a time label for each point. */
 function buildSeries(reading, { history }) {
   const none = { values: [], labels: [] };
   if (!isCharted(reading)) return none;
@@ -388,9 +334,8 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
   const [detail, setDetail] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const data = useTelemetry(period, (incoming) => setAlerts((prev) => mergeAlerts(prev, incoming)));
-  // With no PC set up there's no live connection to miss.
-  const offline = useOffline(data.live || data.status === "empty", data.retryNow);
-  const notice = offline && <OfflineNotice onRetry={data.retryNow} />;
+  // The PC stopped reporting (agent stopped, shut down, offline): option A.
+  const pc = usePcState(data.device, data.snapshot?.timestamp);
 
   // Open alerts for the device; the live connection keeps them current.
   const deviceId = data.device?.id;
@@ -411,7 +356,6 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
       <div className="page">
         <h2 className="hs-welcome">Welcome to Lectio. Connect your first PC to see how it&apos;s doing.</h2>
         <AddDevice onRefresh={data.retryNow} waiting />
-        {notice}
       </div>
     );
   }
@@ -430,7 +374,6 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
             </Empty>
           )}
         </Card>
-        {notice}
       </div>
     );
   }
@@ -439,7 +382,8 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
 
   const status = (
     <span className="sub r">
-      {live && <span className="live-dot">Live</span>}
+      {live && !pc.paused && <span className="live-dot">Live</span>}
+      {pc.paused && <span className="chip paused">Offline</span>}
       {device.device_name}
       {tab === "storage" && snapshot.storage?.[0]?.device_name ? ` · ${snapshot.storage[0].device_name}` : ""}
       {` · updated ${timeAgo(snapshot.timestamp)}`}
@@ -456,10 +400,12 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
     return (
       <div className="page">
         <div className="row ac wrap">{status}</div>
-        <HealthSummary snapshot={snapshot} security={security} alerts={alerts} onOpenTab={setTab} onOpenAlerts={() => onNavigate?.("alerts")} />
+        <PausedBanner state={pc} />
+        <div className={pc.paused ? "paused-zone" : undefined}>
+          <HealthSummary snapshot={snapshot} security={security} alerts={alerts} onOpenTab={setTab} onOpenAlerts={() => onNavigate?.("alerts")} />
+        </div>
         <IncidentCard device={device} onSeeReadings={() => setTab("cpu")} />
         <DailyReportCard device={device} />
-        {notice}
       </div>
     );
   }
@@ -485,7 +431,6 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
       <div className="page">
         {tabs}
         <SecurityCard security={security} device={device} onOpenAlerts={() => onNavigate?.("alerts")} />
-        {notice}
       </div>
     );
   }
@@ -569,8 +514,9 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
   };
 
   return (
-    <div className="page">
+    <div className={pc.paused ? "page paused-zone" : "page"}>
       {tabs}
+      <PausedBanner state={pc} />
 
       {group.layout.stats.length > 0 && <div className="g3">{group.layout.stats.map(statCard)}</div>}
 
@@ -623,7 +569,6 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
           onNavigate={onNavigate}
         />
       )}
-      {notice}
     </div>
   );
 }

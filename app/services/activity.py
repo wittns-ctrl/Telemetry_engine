@@ -131,7 +131,8 @@ def describe(entry: AuditLog, pc_names: dict[str, str]) -> dict:
     elif e == E.DEVICE_LINKED:
         title, detail = "PC connected", pc
     elif e == E.DEVICE_REMOVED:
-        title, detail = "PC removed", pc
+        title = "PC removed"
+        detail = " · ".join(p for p in (pc, "the Lectio agent was uninstalled on it" if d.get("by") == "pc" else "") if p)
     elif e == E.AGENT_UPDATED:
         title, detail = f"Lectio agent updated to {d.get('version', '')}", pc
     elif e == E.PC_INCIDENT:

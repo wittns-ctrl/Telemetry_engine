@@ -61,11 +61,13 @@ export function SettingsView({ user, onUserUpdated, onSignedOut, onDirtyChange }
     const next = !emailAlerts;
     setSavingAlerts(true);
     setAlertsStatus(null);
+    onUserUpdated?.({ ...user, email_alerts: next }); // shown at once; put back on failure
     try {
       const updated = await updateProfile({ emailAlerts: next });
       onUserUpdated?.({ ...user, ...updated });
-      setAlertsStatus({ type: "success", message: next ? "Alert emails are on." : "Alert emails are off." });
+      setAlertsStatus({ type: "success", message: next ? "Alert emails are on. This applies to the next alert." : "Alert emails are off, starting now." });
     } catch (err) {
+      onUserUpdated?.({ ...user, email_alerts: !next });
       setAlertsStatus({ type: "error", message: err.message });
     } finally {
       setSavingAlerts(false);
@@ -91,11 +93,14 @@ export function SettingsView({ user, onUserUpdated, onSignedOut, onDirtyChange }
   const saveLevel = async (next) => {
     setSavingLevel(true);
     setLevelStatus(null);
+    const before = fixLevel;
+    onUserUpdated?.({ ...user, fix_level: next }); // shown at once; put back on failure
     try {
       const updated = await updateProfile({ fixLevel: next });
       onUserUpdated?.({ ...user, ...updated });
-      setLevelStatus({ type: "success", message: `Saved. ${FIX_LEVELS.find((l) => l.id === next).title}.` });
+      setLevelStatus({ type: "success", message: `Saved. ${FIX_LEVELS.find((l) => l.id === next).title}. Your PCs use it from their next check-in, within seconds.` });
     } catch (err) {
+      onUserUpdated?.({ ...user, fix_level: before });
       setLevelStatus({ type: "error", message: err.message });
     } finally {
       setSavingLevel(false);

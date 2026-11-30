@@ -39,6 +39,9 @@ type Agent struct {
 	Daily func(*api.Client) FixRunner
 	// Incidents says goodbye on shutdown and reports Windows' crash records (package incident).
 	Incidents func(*api.Client) FixRunner
+	// Removed is called once when the server says the owner removed this PC
+	// from their account (optional).
+	Removed func()
 
 	started time.Time
 }
@@ -85,6 +88,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		client = api.New(cfg.APIURL, a.Version, 30*time.Second)
 	}
 	client.SetDeviceKey(key)
+	if a.Removed != nil {
+		client.OnRemoved(a.Removed)
+	}
 
 	collector := a.Collector
 	if collector == nil {

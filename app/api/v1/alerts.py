@@ -18,6 +18,8 @@ from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.alert import AnomalyAlertDocument, AlertSeverity
 from app.services.alert_service import AlertService
+from app.services import account_events
+from pydantic import BaseModel
 from app.schemas.api import (
     AlertResponse,
     AlertListRequest,
@@ -112,7 +114,9 @@ async def list_alerts(
                 is_active=alert.is_active,
                 created_at=alert.created_at,
                 resolved_at=alert.resolved_at,
-                resolved_reason=alert.resolved_reason
+                resolved_reason=alert.resolved_reason,
+                last_breach_at=alert.last_breach_at,
+                read_at=alert.read_at,
             )
             for alert in alerts
         ]
@@ -130,6 +134,52 @@ async def list_alerts(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve alerts"
         )
+
+
+class UnreadCount(BaseModel):
+    unread: int
+
+
+class ReadResult(BaseModel):
+    marked: int
+
+
+@router.get("/alerts/unread-count", response_model=UnreadCount, summary="How Many Alerts Are Unread")
+async def unread_count(current_user: User = Depends(get_current_user)):
+    n = await AnomalyAlertDocument.find(
+        AnomalyAlertDocument.user_id == current_user.id, AnomalyAlertDocument.read_at == None,  # noqa: E711
+    ).count()
+    return UnreadCount(unread=n)
+
+
+@router.post("/alerts/read-all", response_model=ReadResult, summary="Mark All Alerts as Read")
+async def read_all(device_id: Optional[str] = Query(None), current_user: User = Depends(get_current_user)):
+    query = {"user_id": current_user.id, "read_at": None}
+    if device_id:
+        try:
+            query["device_id"] = PydanticObjectId(device_id)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid device ID format")
+    now = datetime.now(timezone.utc)
+    result = await AnomalyAlertDocument.get_pymongo_collection().update_many(query, {"$set": {"read_at": now}})
+    await account_events.announce(current_user.id, {"type": "alerts_read", "all": True, "device_id": device_id,
+                                                    "read_at": now.isoformat()})
+    return ReadResult(marked=result.modified_count)
+
+
+@router.post("/alerts/{alert_id}/read", response_model=ReadResult, summary="Mark One Alert as Read")
+async def read_one(alert_id: str, current_user: User = Depends(get_current_user)):
+    try:
+        oid = PydanticObjectId(alert_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid alert ID format")
+    now = datetime.now(timezone.utc)
+    result = await AnomalyAlertDocument.get_pymongo_collection().update_one(
+        {"_id": oid, "user_id": current_user.id, "read_at": None}, {"$set": {"read_at": now}})
+    if result.modified_count:
+        await account_events.announce(current_user.id, {"type": "alerts_read", "ids": [alert_id],
+                                                        "read_at": now.isoformat()})
+    return ReadResult(marked=result.modified_count)
 
 
 # Declared before /alerts/{alert_id} so "statistics" isn't captured as an alert ID.
@@ -253,7 +303,9 @@ async def get_alert(
             is_active=alert.is_active,
             created_at=alert.created_at,
             resolved_at=alert.resolved_at,
-            resolved_reason=alert.resolved_reason
+            resolved_reason=alert.resolved_reason,
+            last_breach_at=alert.last_breach_at,
+            read_at=alert.read_at,
         )
     
     except HTTPException:
@@ -453,7 +505,9 @@ async def get_alerts_by_rule(
                 is_active=alert.is_active,
                 created_at=alert.created_at,
                 resolved_at=alert.resolved_at,
-                resolved_reason=alert.resolved_reason
+                resolved_reason=alert.resolved_reason,
+                last_breach_at=alert.last_breach_at,
+                read_at=alert.read_at,
             )
             for alert in alerts
         ]

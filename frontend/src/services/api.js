@@ -10,12 +10,35 @@ export const NETWORK_ERROR_MESSAGE =
  */
 async function fetch(url, options) {
   try {
-    return await window.fetch(url, options);
+    const response = await window.fetch(url, options);
+    reportServer(true);
+    return response;
   } catch (err) {
     if (err?.name === "AbortError") throw err;
+    reportServer(false);
     const friendly = new TypeError(NETWORK_ERROR_MESSAGE);
     friendly.network = true;
     throw friendly;
+  }
+}
+
+// Whether Lectio's server answered the last request, for the "you're
+// offline" strip (ConnectionStrip). Fired only when it changes.
+export const SERVER_REACHABLE_EVENT = "lectio:server-reachable";
+let serverReachable = true;
+function reportServer(ok) {
+  if (ok === serverReachable) return;
+  serverReachable = ok;
+  window.dispatchEvent(new CustomEvent(SERVER_REACHABLE_EVENT, { detail: ok }));
+}
+
+/** Ask the server whether it's up (no sign-in needed). */
+export async function pingServer() {
+  try {
+    const r = await fetch(`${API_BASE}/api/v1/health`, { cache: "no-store" });
+    return r.status < 500;
+  } catch {
+    return false;
   }
 }
 
@@ -496,8 +519,72 @@ export async function fetchIncidents(deviceId) {
 }
 
 /** The account's activity log, newest first (kept 7 days). kind: all, signin, alerts, fixes, pcs, security. */
-export async function fetchActivity(kind = "all") {
-  return apiJson(`/api/v1/activity?kind=${encodeURIComponent(kind)}`, {}, "Couldn't load your activity");
+function activityQuery({ kind = "all", deviceId = "", q = "" } = {}) {
+  const params = new URLSearchParams({ kind });
+  if (deviceId) params.set("device_id", deviceId);
+  if (q.trim()) params.set("q", q.trim());
+  return params.toString();
+}
+
+/** The log of the last 7 days, newest first, with optional filters. */
+export async function fetchActivity(filters = {}) {
+  const f = typeof filters === "string" ? { kind: filters } : filters;
+  return apiJson(`/api/v1/activity?${activityQuery(f)}`, {}, "Couldn't load your logs");
+}
+
+/** The zipped days older than 7 days: { archives: [{ day, entries, size_bytes }], kept_days }. */
+export async function fetchLogArchives() {
+  return apiJson("/api/v1/activity/archives", {}, "Couldn't load the archived days");
+}
+
+async function saveDownload(path, fallbackName, fallbackError) {
+  const response = await apiFetch(path);
+  if (!response.ok) throw new Error(await readError(response, fallbackError));
+  const blob = await response.blob();
+  const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "")?.[1] || fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Save the last 7 days (with the same filters) as a .zip holding a spreadsheet. */
+export async function downloadLogs(filters = {}) {
+  return saveDownload(`/api/v1/activity/export?${activityQuery(filters)}`, "lectio-log.zip", "Couldn't download your logs");
+}
+
+/** Save one archived day as a .zip holding a spreadsheet. */
+export async function downloadLogArchive(day) {
+  return saveDownload(`/api/v1/activity/archives/${encodeURIComponent(day)}`, `lectio-log-${day}.zip`, "Couldn't download that day");
+}
+
+/** Alerts of the last 7 days, open and stopped, newest first. */
+export async function fetchRecentAlerts() {
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const data = await apiJson(`/api/v1/alerts?start_time=${encodeURIComponent(since)}&limit=200`, {}, "Failed to load alerts");
+  return data?.alerts || [];
+}
+
+/** How many alerts haven't been read yet (for the bell). */
+export async function fetchUnreadAlertCount() {
+  const data = await apiJson("/api/v1/alerts/unread-count", {}, "Failed to load alerts");
+  return data?.unread ?? 0;
+}
+
+export async function markAlertRead(alertId) {
+  const result = await apiJson(`/api/v1/alerts/${encodeURIComponent(alertId)}/read`, { method: "POST" }, "Couldn't mark it as read");
+  alertsChanged();
+  return result;
+}
+
+export async function markAllAlertsRead() {
+  const result = await apiJson("/api/v1/alerts/read-all", { method: "POST" }, "Couldn't mark the alerts as read");
+  alertsChanged();
+  return result;
 }
 
 /** How many alerts are open across all the user's PCs (for the header bell). */

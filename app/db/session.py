@@ -26,6 +26,8 @@ from app.models.location import LocationHistory
 from app.models.daily_report import DailyReport
 from app.models.incident import Incident
 from app.models.ai_script import AiScript
+from app.models.removed_device import RemovedDevice
+from app.models.log_archive import LogArchive
 
 
 # Every Beanie document the app uses. The test suite's in-memory database
@@ -46,6 +48,8 @@ DOCUMENT_MODELS = [
     DailyReport,
     Incident,
     AiScript,
+    RemovedDevice,
+    LogArchive,
 ]
 
 

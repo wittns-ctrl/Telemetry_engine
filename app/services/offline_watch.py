@@ -31,7 +31,7 @@ from app.models.audit_log import AuditEventType
 from app.models.incident import CAUSES, FROM_WINDOWS, Incident
 from app.models.telemetry import Device, TelemetrySnapshotDocument
 from app.models.user import User
-from app.services import activity
+from app.services import account_events, activity
 from app.services.alert_notifier import alert_notifier
 from app.services.email import email_service
 
@@ -132,6 +132,8 @@ async def _open(device: Device, hb: datetime, now: datetime) -> Incident:
             incident.offline_email_sent = True
             await alert.set({AnomalyAlertDocument.email_sent_at: now})
     await incident.insert()
+    await account_events.announce(device.user_id, {
+        "type": "device_status", "device_id": str(device.id), "status": "offline", "since": hb.isoformat()})
     logger.warning("PC %s went offline without warning (silent since %s)", device.id, hb.isoformat())
     return incident
 

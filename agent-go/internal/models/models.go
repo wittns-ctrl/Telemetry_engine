@@ -196,8 +196,17 @@ type AgentFix struct {
 }
 
 type AgentNext struct {
-	Fix         *AgentFix `json:"fix"`
-	PollSeconds int       `json:"poll_seconds"`
+	Fix         *AgentFix      `json:"fix"`
+	PollSeconds int            `json:"poll_seconds"`
+	Settings    *AgentSettings `json:"settings,omitempty"` // servers before 1.4.0 don't send it
+}
+
+// AgentSettings are the owner's switches for this PC, sent on every check-in
+// so a change on the website reaches the PC within seconds.
+type AgentSettings struct {
+	LocationEnabled  bool   `json:"location_enabled"`
+	AIScriptsEnabled bool   `json:"ai_scripts_enabled"`
+	FixLevel         string `json:"fix_level"`
 }
 
 // PCNotification is a critical alert to show on this PC. Only the words come

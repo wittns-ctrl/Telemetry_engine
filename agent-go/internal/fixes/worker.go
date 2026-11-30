@@ -73,6 +73,8 @@ type Worker struct {
 	Dir    string
 	Log    *slog.Logger
 	Now    func() time.Time
+	// OnSettings gets the owner's switches from every check-in (optional).
+	OnSettings func(models.AgentSettings)
 
 	mu    sync.Mutex
 	state State
@@ -127,10 +129,13 @@ func (w *Worker) checkOnce(ctx context.Context) time.Duration {
 		if !errors.Is(err, context.Canceled) {
 			w.Log.Debug("fix check-in failed", "error", err)
 		}
-		if errors.Is(err, api.ErrUnauthorized) {
+		if errors.Is(err, api.ErrUnauthorized) || errors.Is(err, api.ErrRemoved) {
 			return 5 * time.Minute
 		}
 		return errorPoll
+	}
+	if next.Settings != nil && w.OnSettings != nil {
+		w.OnSettings(*next.Settings)
 	}
 	if next.Fix != nil {
 		w.Handle(ctx, *next.Fix)

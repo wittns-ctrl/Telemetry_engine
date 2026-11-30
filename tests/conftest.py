@@ -21,6 +21,9 @@ os.environ["REDIS_URL"] = ""
 # The in-memory test database can't make time-series collections; tests use
 # the classic layout (the time-series move is tested against a real MongoDB).
 os.environ["TELEMETRY_TIMESERIES"] = "false"
+# Most tests send readings seconds apart and expect each one saved; the
+# one-a-minute saving is tested on its own (tests/test_store_every.py).
+os.environ["TELEMETRY_STORE_EVERY_SECONDS"] = "0"
 
 import pytest
 import asyncio

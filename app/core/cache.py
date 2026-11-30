@@ -41,6 +41,10 @@ def ownership_key(user_id, device_id) -> str:
     return f"own:{user_id}:{device_id}"
 
 
+def stored_slot_key(device_id) -> str:
+    return f"slot:{device_id}"
+
+
 def latest_key(device_id) -> str:
     return f"latest:{device_id}"
 

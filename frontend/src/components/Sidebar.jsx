@@ -19,7 +19,7 @@ const PHONE_QUERY = '(max-width: 860px)';
 
 function NavButton({ item, active, onSelect, slim, count = 0 }) {
   const Icon = item.icon;
-  const name = count ? `${item.label} (${count} open)` : item.label;
+  const name = count ? `${item.label} (${count} unread)` : item.label;
   return (
     <button
       type="button"

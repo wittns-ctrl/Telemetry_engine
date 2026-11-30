@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Flame, TriangleAlert, X, Wrench } from "lucide-react";
 import { alertFeedUrl, fetchDevices, refreshAccessToken, requestFix } from "../services/api";
+import { emitFeed } from "../services/feed";
 import { FixOptions } from "./fixes";
 
 // Severities that interrupt with a pop-up. INFO alerts (such as high CPU load
@@ -65,6 +66,8 @@ export function AlertPopup({ onSeeAll, onFix }) {
         } catch {
           return;
         }
+        // Every pushed change goes to whichever views are listening.
+        if (data && typeof data.type === "string") emitFeed(data);
         if (data.type !== "alerts" || !Array.isArray(data.alerts)) return;
         const fresh = data.alerts.filter((a) => a.is_active !== false && POP_UP.has(a.severity) && !seen.current.has(a.id));
         if (!fresh.length) return;

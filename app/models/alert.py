@@ -52,6 +52,8 @@ class AnomalyAlertDocument(Document):
     resolved_reason: Optional[str] = Field(None, max_length=32, description="Why the alert closed")
     email_sent_at: Optional[datetime] = Field(None, description="When the alert email was sent, if one was")
     pc_notified_at: Optional[datetime] = Field(None, description="When the PC's agent took the alert to show as a notification")
+    # Seen by the owner (opened, or "Mark all as read"). Separate from closing it.
+    read_at: Optional[datetime] = Field(None, description="When the owner read the alert")
 
     class Settings:
         name = "anomaly_alerts"

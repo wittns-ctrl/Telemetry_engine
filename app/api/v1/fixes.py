@@ -34,7 +34,7 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, load_user
 from app.api.v1.ingest import get_ingest_device
 from app.core.config import settings
 from app.core.fix_catalogue import AI_SCRIPT, FIXES, Fix, fixes_for, get_fix
@@ -45,7 +45,8 @@ from app.models.audit_log import AuditEventType, AuditLog
 from app.models.fix import FINAL_STATUSES, FixRequest, FixStatus
 from app.models.telemetry import Device
 from app.models.user import FixLevel, User
-from app.services import activity
+from app.services import account_events, activity
+from app.services.pc_status import status_of
 from app.services.fix_advisor import fix_advisor
 
 logger = logging.getLogger(__name__)
@@ -123,9 +124,18 @@ class AgentFix(BaseModel):
     undo_of: Optional[str] = None
 
 
+class AgentSettings(BaseModel):
+    """The owner's switches for this PC, current on every check-in, so a change
+    on the website reaches the PC within seconds."""
+    location_enabled: bool = False
+    ai_scripts_enabled: bool = False
+    fix_level: str = "standard"
+
+
 class AgentNext(BaseModel):
     fix: Optional[AgentFix]
     poll_seconds: int = 10
+    settings: Optional[AgentSettings] = None
 
 
 class AgentResult(BaseModel):
@@ -436,14 +446,30 @@ async def agent_next(
                                   version=agent_version, previous=device.agent_version)
         device.agent_version = agent_version
         changes["agent_version"] = agent_version
-    await Device.get_pymongo_collection().update_one({"_id": device.id}, {"$set": changes})
+    # The goodbye is over once the agent checks in again. The record as it was
+    # says whether the PC has just come back, for the website's status.
+    changes["goodbye_at"] = None
+    before = await Device.get_pymongo_collection().find_one_and_update(
+        {"_id": device.id}, {"$set": changes},
+        projection={"goodbye_at": 1, "last_seen": 1, "agent_last_seen": 1, "location_enabled": 1,
+                    "ai_scripts_enabled": 1})
+    if before is not None:
+        was = Device.model_construct(**{k: before.get(k) for k in ("goodbye_at", "last_seen", "agent_last_seen")})
+        if was.goodbye_at is not None or status_of(was, device.agent_last_seen)[0] != "online":
+            await account_events.announce(device.user_id, {
+                "type": "device_status", "device_id": str(device.id), "status": "online", "since": None})
+    owner = await load_user(str(device.user_id))  # cached; dropped when Settings change
+    agent_settings = AgentSettings(
+        location_enabled=bool(before and before.get("location_enabled")),
+        ai_scripts_enabled=bool(before and before.get("ai_scripts_enabled")),
+        fix_level=(owner.fix_level.value if owner else FixLevel.SUGGEST.value))
 
     await _expire_stale(device.id)
     req = await FixRequest.find(
         FixRequest.device_id == device.id, FixRequest.status == FixStatus.QUEUED,
     ).sort("+created_at").first_or_none()
     if req is None:
-        return AgentNext(fix=None)
+        return AgentNext(fix=None, settings=agent_settings)
 
     fix = get_fix(req.fix_id)
     if fix is None or fix.manual:  # catalogue changed since it was queued
@@ -454,7 +480,6 @@ async def agent_next(
         return AgentNext(fix=None)
 
     # The fix level may have changed in Settings since this was queued.
-    owner = await User.get(req.user_id)
     level = owner.fix_level if owner else FixLevel.SUGGEST
     if level == FixLevel.SUGGEST and req.undo_of is None:
         req.status, req.finished_at = FixStatus.CANCELLED, datetime.now(timezone.utc)
@@ -483,7 +508,7 @@ async def agent_next(
         id=str(req.id), fix_id=req.fix_id, title=fix.title, summary=fix.summary, params=req.params,
         needs_pc_approval=req.needs_pc_approval, undo=req.undo_of is not None,
         undo_of=str(req.undo_of) if req.undo_of else None,
-    ))
+    ), settings=agent_settings)
 
 
 @router.post("/agent/fixes/{fix_request_id}/result", response_model=FixOut, summary="Agent: Report a Fix Result")

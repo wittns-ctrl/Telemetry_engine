@@ -59,6 +59,9 @@ type Config struct {
 	DeviceID           string `json:"device_id,omitempty"`
 	SystemUUID         string `json:"system_uuid,omitempty"`
 	DeviceKeyProtected string `json:"device_key_protected,omitempty"`
+	// The owner removed this PC from their account on the website and the
+	// person at the PC chose to keep the agent: it stays idle until linked again.
+	RemovedFromAccount bool `json:"removed_from_account,omitempty"`
 
 	dir string
 }

@@ -44,6 +44,9 @@ def serialize_alert(alert: AnomalyAlertDocument) -> dict:
         "message": alert.message,
         "is_active": alert.is_active,
         "created_at": alert.created_at.isoformat(),
+        "resolved_at": alert.resolved_at.isoformat() if alert.resolved_at else None,
+        "resolved_reason": alert.resolved_reason,
+        "read_at": alert.read_at.isoformat() if alert.read_at else None,
     }
 
 

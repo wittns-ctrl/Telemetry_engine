@@ -135,7 +135,7 @@ export function PageHeader({ title, intro, alertsCount = 0, onNavigate, onBell, 
           className="bell"
           onClick={() => (onBell ? onBell() : onNavigate?.("alerts"))}
           aria-haspopup="dialog"
-          aria-label={alertsCount ? `Alerts (${alertsCount})` : "Alerts"}
+          aria-label={alertsCount ? `Alerts (${alertsCount} unread)` : "Alerts"}
           title="Alerts"
         >
           <Bell strokeWidth={1.9} />

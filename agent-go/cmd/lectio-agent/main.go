@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 	"lectio/agent/internal/incident"
 	"lectio/agent/internal/locate"
 	"lectio/agent/internal/logging"
+	"lectio/agent/internal/models"
 	"lectio/agent/internal/notify"
 	"lectio/agent/internal/service"
 	"lectio/agent/internal/services"
@@ -68,7 +70,8 @@ Usage: lectio-agent <command> [options]
   link        sign in and link this PC (again) to a Lectio account
               options: -name "Office PC"  -country "Rwanda"
   install     install (or update) the Windows Service, starting with Windows
-  uninstall   stop and remove the service (keeps settings and logs; -purge removes them)
+  uninstall   stop and remove the service (keeps settings and logs; -purge removes them);
+              asks whether to remove the PC from your Lectio account too (-keep-account: don't ask)
   start       start the service
   stop        stop the service
   status      show whether it's running and how uploads are going
@@ -172,7 +175,7 @@ func setup(rest []string) error {
 			return err
 		}
 	}
-	if !cfg.Linked() {
+	if !cfg.Linked() || cfg.RemovedFromAccount {
 		if err := link(rest); err != nil {
 			return err
 		}
@@ -215,6 +218,7 @@ func link(rest []string) error {
 	if err := auth.Link(ctx, client, &cfg, consolePrompter{bufio.NewReader(os.Stdin)}, opt); err != nil {
 		return err
 	}
+	cfg.RemovedFromAccount = false // linked again
 	if err := cfg.Save(dir); err != nil {
 		return err
 	}
@@ -246,8 +250,15 @@ func install() error {
 func uninstall(rest []string) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	purge := fs.Bool("purge", false, "also delete settings, buffered readings and logs")
+	removed := fs.Bool("removed", false, "the PC was already removed from its account (used by the agent itself)")
+	keepAccount := fs.Bool("keep-account", false, "don't ask; keep the PC on the Lectio account")
 	if err := fs.Parse(rest); err != nil {
 		return err
+	}
+	if !*removed && !*keepAccount {
+		if cfg, err := config.Load(config.Dir()); err == nil {
+			offerAccountRemoval(cfg, bufio.NewReader(os.Stdin))
+		}
 	}
 	if err := service.Uninstall(); err != nil {
 		return err
@@ -314,10 +325,38 @@ func agentRun(ctx context.Context, console bool) error {
 		log.Error("this PC isn't linked to a Lectio account; run: lectio-agent link")
 		return errors.New("not linked (run: lectio-agent link)")
 	}
+	if keepIdle(cfg, log) {
+		return nil // stays stopped (exit 0: no restart)
+	}
+	// The owner removed this PC on the website: stop, then ask at the PC.
+	ctx, stopForRemoval := context.WithCancel(ctx)
+	defer stopForRemoval()
+	removedCh := make(chan struct{})
+	// Switching location on or off on the website wakes the locator at once.
+	locationWake := make(chan struct{}, 1)
+	lastLocation := -1
+	var settingsMu sync.Mutex
+	onSettings := func(s models.AgentSettings) {
+		settingsMu.Lock()
+		defer settingsMu.Unlock()
+		now := 0
+		if s.LocationEnabled {
+			now = 1
+		}
+		if lastLocation != -1 && lastLocation != now {
+			select {
+			case locationWake <- struct{}{}:
+			default:
+			}
+		}
+		lastLocation = now
+	}
 	agent := &services.Agent{
+		Removed: func() { close(removedCh); stopForRemoval() },
 		Config: cfg, Log: log, Version: version,
 		Fixes: func(c *api.Client) services.FixRunner {
-			return &fixes.Worker{Client: c, Runner: fixes.NewRunner(), Ask: fixes.AskOnPC, Dir: dir, Log: log.With("component", "fixes")}
+			return &fixes.Worker{Client: c, Runner: fixes.NewRunner(), Ask: fixes.AskOnPC, Dir: dir, Log: log.With("component", "fixes"),
+				OnSettings: onSettings}
 		},
 		Daily: func(c *api.Client) services.FixRunner {
 			show := notify.ShowOnPC
@@ -333,14 +372,20 @@ func agentRun(ctx context.Context, console bool) error {
 			return r
 		},
 		Location: func(c *api.Client) services.FixRunner {
-			return &locate.Locator{Client: c, Find: locate.FindOnPC, Log: log.With("component", "location")}
+			return &locate.Locator{Client: c, Find: locate.FindOnPC, Log: log.With("component", "location"), Wake: locationWake}
 		},
 		Notifications: func(c *api.Client) services.FixRunner {
 			return &notify.Notifier{Client: c, Show: notify.ShowOnPC, Dashboard: cfg.DashboardURL,
 				PCName: cfg.DeviceName, Log: log.With("component", "notifications")}
 		},
 	}
-	return agent.Run(ctx)
+	runErr := agent.Run(ctx)
+	select {
+	case <-removedCh:
+		return afterRemoval(cfg, dir, log)
+	default:
+		return runErr
+	}
 }
 
 func showNote(rest []string) error {

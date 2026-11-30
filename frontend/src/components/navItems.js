@@ -8,7 +8,6 @@ export const MAIN_ITEMS = [
   { id: "dashboard", label: "Home", icon: House },
   { id: "devices", label: "My PCs", icon: Monitor },
   { id: "alerts", label: "Alerts", icon: Bell },
-  { id: "activity", label: "Activity", icon: ScrollText },
   { id: "help", label: "Help", icon: LifeBuoy },
 ];
 
@@ -17,6 +16,7 @@ export const ADVANCED_ITEMS = [
   { id: "analytics", label: "Analytics", icon: ChartSpline },
   { id: "sensors", label: "Sensors", icon: Server },
   { id: "metrics", label: "Metrics Studio", icon: Database },
+  { id: "activity", label: "Logs", icon: ScrollText },
 ];
 
 export const OTHER_ITEMS = [
@@ -27,7 +27,7 @@ export const ALL_PAGES = [...MAIN_ITEMS, ...ADVANCED_ITEMS, ...OTHER_ITEMS].filt
 
 // One line under each page's title, saying what the page is for.
 export const PAGE_INTROS = {
-  activity: "Everything that happened on your account and PCs in the last 7 days.",
+  activity: "Every alert, fix and sign-in on your account and PCs. The last 7 days in full, older days zipped.",
   live: "Every reading as your PC sends it, for watching things in real time.",
   analytics: "How your readings have changed over days and weeks.",
   sensors: "Each sensor Lectio reads on your PCs, with its latest value.",

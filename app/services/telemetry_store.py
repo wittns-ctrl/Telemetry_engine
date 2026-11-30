@@ -19,7 +19,7 @@ from typing import Optional
 from beanie import PydanticObjectId
 from pymongo.errors import BulkWriteError
 
-from app.core.cache import cache, latest_key
+from app.core.cache import cache, latest_key, stored_slot_key
 from app.core.config import settings
 from app.models.telemetry import Device, TelemetrySnapshot, TelemetrySnapshotDocument
 from app.schemas.api import TelemetrySnapshotResponse
@@ -37,6 +37,13 @@ class StoredReadings:
     # each new reading, oldest first
     stored: list[tuple[dict, TelemetrySnapshot]] = field(default_factory=list)
     duplicates: int = 0
+    # New readings not saved because one from the same minute already was
+    # (TELEMETRY_STORE_EVERY_SECONDS). They are still checked and shown live.
+    thinned: list[TelemetrySnapshot] = field(default_factory=list)
+
+    def new_readings(self) -> list[TelemetrySnapshot]:
+        """Every reading that wasn't a duplicate, saved or not, oldest first."""
+        return sorted([snap for _, snap in self.stored] + self.thinned, key=lambda s: _aware(s.timestamp))
 
 
 def to_record(device: Device, snapshot: TelemetrySnapshot, event_id: Optional[str]) -> dict:
@@ -95,10 +102,19 @@ async def store_readings(device: Device, readings: list[tuple[Optional[str], Tel
             pairs = [(record, snap) for record, snap in pairs if record.get("event_id") not in stored_ids]
             if not pairs:
                 return result
+    # Every new reading counts towards "last seen" and the latest reading,
+    # saved or not.
+    newest_pair = max(pairs, key=lambda p: _aware(p[1].timestamp))
+    newest = newest_pair[1].timestamp
+    latest_security = next(
+        (snapshot.security for _, snapshot in reversed(pairs) if snapshot.security is not None), None)
+
+    pairs, result.thinned = await _one_per_slot(device, pairs)
     rejected: set[int] = set()
-    newest = max(snapshot.timestamp for _, snapshot in pairs)
 
     async def insert():
+        if not pairs:
+            return
         try:
             # insert_many on copies: the driver would otherwise add to the dicts.
             await collection.insert_many([dict(record) for record, _ in pairs], ordered=False)
@@ -107,9 +123,6 @@ async def store_readings(device: Device, readings: list[tuple[Optional[str], Tel
                 if error.get("code") != DUPLICATE_KEY:
                     raise
                 rejected.add(error["index"])
-
-    latest_security = next(
-        (snapshot.security for _, snapshot in reversed(pairs) if snapshot.security is not None), None)
 
     async def touch_device():
         # Only forwards: a late batch of buffered readings never moves last_seen
@@ -126,14 +139,42 @@ async def store_readings(device: Device, readings: list[tuple[Optional[str], Tel
 
     result.duplicates += len(rejected)
     result.stored = [pair for i, pair in enumerate(pairs) if i not in rejected]
+    jobs = [remember_latest(device, record_to_document(newest_pair[0]))]
     if result.stored:
         # Only readings actually stored count towards the summaries, so a
         # resent batch is never counted twice.
-        await asyncio.gather(
-            remember_latest(device, record_to_document(result.stored[-1][0])),
-            update_summaries(device, result.stored),
-        )
+        jobs.append(update_summaries(device, result.stored))
+    await asyncio.gather(*jobs)
     return result
+
+
+async def _one_per_slot(device: Device, pairs: list) -> tuple[list, list[TelemetrySnapshot]]:
+    """
+    Keep the first reading of each TELEMETRY_STORE_EVERY_SECONDS slot (one a
+    minute by default) and set the rest aside. The last slot saved for the PC
+    is remembered in the cache, so the next upload a few seconds later in the
+    same minute isn't saved again. Readings buffered while offline fall in
+    older slots and are kept, one per minute.
+    """
+    every = settings.TELEMETRY_STORE_EVERY_SECONDS
+    if every <= 0:
+        return pairs, []
+    key = stored_slot_key(device.id)
+    try:
+        last = int(await cache.get(key) or -1)
+    except ValueError:
+        last = -1
+    keep, thinned, slots = [], [], set()
+    for record, snap in pairs:
+        slot = int(_aware(snap.timestamp).timestamp() // every)
+        if slot == last or slot in slots:
+            thinned.append(snap)
+            continue
+        slots.add(slot)
+        keep.append((record, snap))
+    if slots and max(slots) > last:
+        await cache.set(key, str(max(slots)), max(every * 10, 3600))
+    return keep, thinned
 
 
 async def update_summaries(device: Device, stored: list[tuple[dict, TelemetrySnapshot]]) -> None:

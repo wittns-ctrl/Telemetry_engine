@@ -29,6 +29,9 @@ from app.models.fix import FixRequest
 from app.services.anomaly_engine import anomaly_engine
 from app.core.websocket_manager import manager as stream_manager
 from app.services.storage_service import StorageService
+from app.services import account_events
+from app.services.device_removal import remove_device
+from app.services.pc_status import status_of
 from app.schemas.api import (
     DeviceResponse,
     DeviceListResponse,
@@ -46,7 +49,10 @@ router = APIRouter()
 
 
 def _to_response(device: Device) -> DeviceResponse:
+    pc_status, since = status_of(device)
     return DeviceResponse(
+        status=pc_status,
+        status_since=since,
         id=str(device.id),
         device_name=device.device_name,
         system_uuid=device.system_uuid,
@@ -210,7 +216,10 @@ async def update_device(
     await device.save()
     if turned_off:
         await LocationHistory.find(LocationHistory.device_id == device.id).delete()
-    return _to_response(device)
+    response = _to_response(device)
+    # Every open page (and the agent's next check-in) sees the change at once.
+    await account_events.announce(current_user.id, {"type": "device", "device": response.model_dump(mode="json")})
+    return response
 
 
 @router.get(
@@ -324,42 +333,8 @@ async def delete_device(
                 detail="Device does not belong to user"
             )
         
-        # Nothing cascades automatically, so remove the device's readings and
-        # alerts explicitly. The device record goes last so a failure part-way
-        # leaves it visible and the delete can be retried.
-        await anomaly_engine.clear_device_state(user_id, device_id)
-        await stream_manager.disconnect_device(user_id, device_id)
-        readings = await TelemetrySnapshotDocument.find(
-            TelemetrySnapshotDocument.device_id == device_oid,
-            TelemetrySnapshotDocument.user_id == current_user.id,
-        ).delete()
-        await TelemetryRollupDocument.find(
-            TelemetryRollupDocument.device_id == device_oid,
-            TelemetryRollupDocument.user_id == current_user.id,
-        ).delete()
-        await LocationHistory.find(
-            LocationHistory.device_id == device_oid, LocationHistory.user_id == current_user.id,
-        ).delete()
-        await DailyReport.find(DailyReport.device_id == device_oid, DailyReport.user_id == current_user.id).delete()
-        await Incident.find(Incident.device_id == device_oid, Incident.user_id == current_user.id).delete()
-        await AiScript.find(AiScript.device_id == device_oid, AiScript.user_id == current_user.id).delete()
-        alerts = await AnomalyAlertDocument.find(
-            AnomalyAlertDocument.device_id == device_oid,
-            AnomalyAlertDocument.user_id == current_user.id,
-        ).delete()
-        await FixRequest.find(
-            FixRequest.device_id == device_oid,
-            FixRequest.user_id == current_user.id,
-        ).delete()
-        await device.delete()
-        await activity.record(user_id, AuditEventType.DEVICE_REMOVED, device_id=str(device.id),
-                              device_name=device.device_name)
-
-        logger.info(
-            f"Device {device_id} deleted by user {user_id} "
-            f"({getattr(readings, 'deleted_count', 0)} readings, {getattr(alerts, 'deleted_count', 0)} alerts)"
-        )
-        
+        await remove_device(device, by="owner")
+        logger.info(f"Device {device_id} removed by user {user_id}")
         return None
     
     except HTTPException:

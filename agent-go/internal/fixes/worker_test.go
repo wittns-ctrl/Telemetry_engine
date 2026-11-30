@@ -196,3 +196,20 @@ func TestClearTempFilesOnlyRemovesOldFilesInsideTheFolder(t *testing.T) {
 		t.Fatal("empty folder kept")
 	}
 }
+
+type settingsClient struct{ fakeClient }
+
+func (s *settingsClient) NextFix(context.Context) (models.AgentNext, error) {
+	return models.AgentNext{Settings: &models.AgentSettings{LocationEnabled: true, FixLevel: "standard"}}, nil
+}
+
+func TestCheckInPassesTheSettingsOn(t *testing.T) {
+	var got *models.AgentSettings
+	w := &Worker{Client: &settingsClient{}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Dir: t.TempDir(),
+		OnSettings: func(s models.AgentSettings) { got = &s }}
+	w.load()
+	w.checkOnce(context.Background())
+	if got == nil || !got.LocationEnabled {
+		t.Fatalf("settings not passed on: %+v", got)
+	}
+}

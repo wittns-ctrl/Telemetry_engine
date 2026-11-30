@@ -20,7 +20,8 @@ from app.models.alert import AnomalyAlertDocument
 from app.models.incident import CAUSES, FROM_WINDOWS, Incident
 from app.models.telemetry import Device
 from app.models.user import User
-from app.services import offline_watch
+from app.services import account_events, offline_watch
+from app.services.pc_status import BY_REASON
 
 router = APIRouter(tags=["Outages"])
 
@@ -31,10 +32,15 @@ class Goodbye(BaseModel):
 
 @router.post("/agent/goodbye", status_code=status.HTTP_204_NO_CONTENT, summary="Agent: The PC Is Going Away Normally")
 async def goodbye(body: Goodbye, device: Device = Depends(get_ingest_device)):
+    now = datetime.now(timezone.utc)
     await Device.get_pymongo_collection().update_one(
         {"_id": device.id},
-        {"$set": {"goodbye_at": datetime.now(timezone.utc), "goodbye_reason": body.reason}},
+        {"$set": {"goodbye_at": now, "goodbye_reason": body.reason}},
     )
+    # The website shows it at once: "agent stopped", readings greyed out.
+    await account_events.announce(device.user_id, {
+        "type": "device_status", "device_id": str(device.id),
+        "status": BY_REASON.get(body.reason, "agent_stopped"), "since": now.isoformat()})
 
 
 class CrashReport(BaseModel):

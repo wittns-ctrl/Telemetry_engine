@@ -17,7 +17,6 @@ import (
 
 	"lectio/agent/internal/api"
 	"lectio/agent/internal/models"
-	"lectio/agent/internal/retry"
 )
 
 const (
@@ -46,6 +45,9 @@ type Locator struct {
 	Find   func(ctx context.Context) (Fix, error)
 	Log    *slog.Logger
 	Now    func() time.Time
+	// Wake makes the locator check at once (the owner just switched location
+	// on or off on the website) instead of at its next poll. Optional.
+	Wake <-chan struct{}
 
 	sent   *Fix // the last report that reached the server
 	sentAt time.Time
@@ -60,8 +62,14 @@ func (l *Locator) now() time.Time {
 
 func (l *Locator) Run(ctx context.Context) {
 	for {
-		if !retry.Sleep(ctx, l.checkOnce(ctx)) {
+		t := time.NewTimer(l.checkOnce(ctx))
+		select {
+		case <-ctx.Done():
+			t.Stop()
 			return
+		case <-t.C:
+		case <-l.Wake:
+			t.Stop()
 		}
 	}
 }

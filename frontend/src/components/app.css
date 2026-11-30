@@ -205,6 +205,8 @@
 
   .vd { display: inline-grid; place-items: center; min-height: 20px; height: calc(11.5 * var(--u)); padding: 0 calc(6 * var(--u)); border: 1px solid var(--ink-400); border-radius: calc(3.5 * var(--u)); background: transparent; font-size: var(--fs-1); font-weight: 600; white-space: nowrap; color: inherit; transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
   .vd:hover { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .vd.ic { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); }
+  .vd.ic svg { width: calc(7 * var(--u)); height: calc(7 * var(--u)); min-width: 12px; min-height: 12px; }
   .dk .vd:hover, .pill.dark .vd:hover { border-color: #fff; background: #fff; color: var(--ink); }
   .btn { display: grid; place-items: center; min-height: 24px; height: calc(15 * var(--u)); margin: calc(8 * var(--u)) calc(3 * var(--u)) 0; border: 1px solid var(--ink-600); border-radius: calc(4 * var(--u)); background: transparent; font-size: var(--fs-2); font-weight: 600; transition: background-color 0.15s, color 0.15s; }
   .btn:hover { background: var(--ink); color: #fff; }
@@ -592,6 +594,39 @@
   /* Live dashboard: "Live" badge, red alert count on the Alerts tab. */
   .live-dot { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); font-weight: 600; color: var(--green-deep); }
   .live-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: live-pulse 1.6s ease-in-out infinite; }
+  /* Internet lost (option A): a dark strip across the top of every page. */
+  .net-strip { display: flex; align-items: center; gap: calc(5 * var(--u)); margin: 0 0 calc(6 * var(--u)); padding: calc(5 * var(--u)) calc(7 * var(--u)); border-radius: calc(5 * var(--u)); background: var(--ink); font-size: var(--fs-2); color: #fff; }
+  .net-strip svg { flex: none; width: 18px; height: 18px; }
+  .net-strip .vd { border-color: var(--ink-400); color: #fff; }
+  .net-strip .vd:hover { border-color: #fff; background: #fff; color: var(--ink); }
+  /* Agent stopped (option A): dark banner, readings grey with "Paused". */
+  .pc-paused { display: flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); border-radius: calc(5 * var(--u)); background: var(--ink); color: #fff; }
+  .pc-paused svg { flex: none; width: 22px; height: 22px; color: var(--ink-400); }
+  .pc-paused b { display: block; font-size: var(--fs-3); }
+  .pc-paused span span { display: block; font-size: var(--fs-1); color: var(--ink-200); }
+  .paused-zone .card:not(.mapcard), .paused-zone .pill { position: relative; background: var(--ink-100) !important; color: var(--ink-400) !important; filter: grayscale(1); }
+  .paused-zone .card:not(.mapcard) *, .paused-zone .pill * { color: var(--ink-400) !important; border-color: var(--ink-200) !important; }
+  .paused-zone .card:not(.mapcard)::after, .paused-zone .pill::after { content: "Paused"; position: absolute; top: calc(5 * var(--u)); right: calc(5 * var(--u)); padding: 1px 8px; border-radius: 999px; background: var(--ink-200); font-size: 11px; font-weight: 600; color: var(--ink-600); }
+  .chip.paused { background: var(--ink-200); color: var(--ink-600); }
+  /* Alerts (option A): a status pill on every row and an unread dot. */
+  .am-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .am-readall { padding: 0; border: 0; background: none; font-size: var(--fs-1); font-weight: 600; text-decoration: underline; color: inherit; cursor: pointer; }
+  .am-readall:disabled { color: var(--ink-400); text-decoration: none; cursor: default; }
+  .am-state { display: inline-block; align-self: flex-start; width: fit-content; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .am-state.on { background: var(--rose-soft); color: var(--rose-text); }
+  .am-state.off { background: var(--green-soft); color: var(--green-deep); }
+  .am-row.unread b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--rose); vertical-align: 1px; }
+  .am-row.done .am-dot { background: var(--ink-200); }
+  /* Logs (option A): filters on top, list, archived days on the right. */
+  .logs { display: grid; grid-template-columns: minmax(0, 1fr) calc(130 * var(--u)); gap: calc(8 * var(--u)); align-items: start; }
+  .log-filters { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u)); }
+  .log-filters select, .log-filters input { height: calc(15 * var(--u)); min-height: 30px; padding: 0 calc(5 * var(--u)); border: 1px solid var(--ink-200); border-radius: calc(4 * var(--u)); background: #fff; font: inherit; font-size: var(--fs-2); color: var(--ink); }
+  .log-filters input { flex: 1; min-width: 140px; }
+  .log-arch ul { margin: 0; padding: 0; list-style: none; }
+  .log-arch li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: calc(4 * var(--u)) 0; border-top: 1px solid var(--ink-600); }
+  .log-arch li:first-child { border-top: 0; }
+  .log-arch button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green); cursor: pointer; }
+  .log-arch button:disabled { color: var(--ink-400); }
   /* First visit: the setup steps on Home, and "waiting for your PC". */
   .hs-welcome { font-size: var(--fs-5); font-weight: 600; }
   .wait-line { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-2); }
@@ -767,6 +802,7 @@
   .ld-frame .net-off, .ld-frame .wait-dot { animation: none; }
 }
 @media (max-width: 860px) {
+  .ld-frame .logs { grid-template-columns: minmax(0, 1fr); }
   .ld-frame .net-off, .ld-frame:has(.rail.is-slim) .net-off { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
   .ld-frame .net-off span { flex: 1; }
   .ld-frame .am-row { flex-wrap: wrap; }

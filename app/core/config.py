@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     TELEMETRY_RETENTION_DAYS: int = Field(default=7, ge=1)
     ROLLUP_HOURLY_RETENTION_DAYS: int = Field(default=90, ge=1)
     ROLLUP_DAILY_RETENTION_DAYS: int = Field(default=730, ge=1)
+    # Agents send a reading every few seconds. Every one is checked for alerts
+    # and shown live, but only the first in each period of this many seconds
+    # is saved (0 = save them all): one a minute keeps a PC at about 23 MB.
+    TELEMETRY_STORE_EVERY_SECONDS: int = Field(default=60, ge=0)
 
     # Rate limiting
     RATE_LIMIT_ENABLED: bool = True
