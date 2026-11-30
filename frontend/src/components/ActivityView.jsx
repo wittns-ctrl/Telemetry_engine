@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CalendarCheck, Download, Flame, LogIn, Monitor, ShieldAlert, TriangleAlert, Wrench } from "lucide-react";
-import { downloadLogArchive, downloadLogs, fetchActivity, fetchDevices, fetchLogArchives } from "../services/api";
+import { downloadLogArchive, downloadLogs, fetchActivity, fetchDevices, fetchLogArchives, peek, peekActivity } from "../services/api";
 import { Card, Empty } from "./ui";
 import { cx } from "./format";
 
@@ -43,9 +43,13 @@ export function ActivityView({ onOpenAlert }) {
   const [deviceId, setDeviceId] = useState("");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [pcs, setPcs] = useState([]);
-  const [state, setState] = useState({ status: "loading", items: [] });
-  const [archives, setArchives] = useState(null);
+  // Opens with what was loaded last time, then refreshes.
+  const [pcs, setPcs] = useState(() => peek("devices")?.devices || []);
+  const [state, setState] = useState(() => {
+    const last = peekActivity({ kind: "all", deviceId: "", q: "" });
+    return last ? { status: "ready", items: last.items || [] } : { status: "loading", items: [] };
+  });
+  const [archives, setArchives] = useState(() => peek("archives") || null);
   const [busy, setBusy] = useState(null); // "all" or an archived day
   const [downloadError, setDownloadError] = useState(null);
 
@@ -62,7 +66,8 @@ export function ActivityView({ onOpenAlert }) {
 
   useEffect(() => {
     let cancelled = false;
-    setState((prev) => ({ ...prev, status: "loading" }));
+    const last = peekActivity({ kind, deviceId, q });
+    setState((prev) => (last ? { status: "ready", items: last.items || [] } : { ...prev, status: "loading" }));
     fetchActivity({ kind, deviceId, q })
       .then((res) => !cancelled && setState({ status: "ready", items: res?.items || [] }))
       .catch((err) => !cancelled && setState({ status: "error", items: [], error: err.message }));

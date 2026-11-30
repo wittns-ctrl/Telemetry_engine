@@ -263,3 +263,21 @@ class TestCatchingUp:
             await ingest_processor.process(Job(str(keyed_device.user_id), str(keyed_device.id), "PC", [new], 0.0))
         flags = [c.args[2]["backlog"] for c in b.await_args_list if c.args[2].get("type") == "telemetry"]
         assert flags == [True, False]
+
+
+class TestHome:
+    async def test_one_request_has_the_first_screen(self, async_client, auth_headers, test_user, test_device, other_auth_headers):
+        from app.models.telemetry import TelemetrySnapshotDocument
+        await TelemetrySnapshotDocument(user_id=test_user.id, device_id=test_device.id,
+                                        timestamp=datetime.now(timezone.utc), sensor_id="agent-1").insert()
+        await AnomalyAlertDocument(user_id=test_user.id, device_id=test_device.id, rule_name="R", severity=AlertSeverity.WARNING,
+                                   metric_name="m", trigger_value=1, threshold_limit=0, message="Hot: x").insert()
+        body = (await async_client.get("/api/v1/home", headers=auth_headers)).json()
+        assert [d["id"] for d in body["devices"]] == [str(test_device.id)]
+        assert body["latest"]["device_id"] == str(test_device.id)
+        assert len(body["alerts"]) == 1 and body["unread_alerts"] == 1
+        other = (await async_client.get("/api/v1/home", headers=other_auth_headers)).json()
+        assert other["devices"] == [] and other["latest"] is None and other["unread_alerts"] == 0
+
+    async def test_needs_sign_in(self, async_client):
+        assert (await async_client.get("/api/v1/home")).status_code == 401

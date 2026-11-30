@@ -88,7 +88,23 @@ function setAccessToken(token) {
   storage((s) => (token ? s.setItem(SIGNED_IN_KEY, "1") : s.removeItem(SIGNED_IN_KEY)));
 }
 
+// The last answer to each read, so a page opened again shows it at once and
+// refreshes it in the background instead of starting from "Loading…". Kept
+// in memory only, and forgotten when the session ends.
+const remembered = new Map();
+
+/** The last answer for key, or undefined. */
+export function peek(key) {
+  return remembered.get(key);
+}
+
+function remember(key, value) {
+  remembered.set(key, value);
+  return value;
+}
+
 export function clearSession() {
+  remembered.clear();
   setAccessToken(null);
   window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
 }
@@ -376,7 +392,22 @@ export async function resendVerification(email) {
 // ---------------------------------------------------------------------------
 
 export async function fetchDevices() {
-  return apiJson("/api/v1/devices", {}, "Failed to load devices");
+  return remember("devices", await apiJson("/api/v1/devices", {}, "Failed to load devices"));
+}
+
+/**
+ * The first Home screen in one request: { devices, latest (reading of the
+ * first PC), alerts (its open ones), unread_alerts }. Also fills what the
+ * other pages remember, so they open with data.
+ */
+export async function fetchHome() {
+  const home = await apiJson("/api/v1/home", {}, "Failed to load your PCs");
+  remember("home", home);
+  remember("devices", { devices: home.devices, total_count: home.devices.length });
+  const first = home.devices[0];
+  if (first && home.latest) remember(`latest:${first.id}`, home.latest);
+  if (first) remember(`alerts:${first.id}:true`, { alerts: home.alerts, total_count: home.alerts.length });
+  return home;
 }
 
 // ---------------------------------------------------------------------------
@@ -403,11 +434,11 @@ export async function requestFix(deviceId, { fixId, params, alertId }) {
 
 /** Everything asked of one PC, newest first. */
 export async function fetchFixHistory(deviceId, { limit = 50 } = {}) {
-  return apiJson(
+  return remember(`fixes:${deviceId}`, await apiJson(
     `/api/v1/devices/${encodeURIComponent(deviceId)}/fixes?limit=${limit}`,
     {},
     "Couldn't load the fix history",
-  );
+  ));
 }
 
 export async function cancelFix(fixRequestId) {
@@ -459,11 +490,11 @@ export async function updateDevice(deviceId, changes) {
 }
 
 export async function fetchLatestTelemetry(deviceId) {
-  return apiJson(
+  return remember(`latest:${deviceId}`, await apiJson(
     `/api/v1/metrics/latest?device_id=${encodeURIComponent(deviceId)}`,
     {},
     "Failed to load latest telemetry",
-  );
+  ));
 }
 
 /**
@@ -529,12 +560,18 @@ function activityQuery({ kind = "all", deviceId = "", q = "" } = {}) {
 /** The log of the last 7 days, newest first, with optional filters. */
 export async function fetchActivity(filters = {}) {
   const f = typeof filters === "string" ? { kind: filters } : filters;
-  return apiJson(`/api/v1/activity?${activityQuery(f)}`, {}, "Couldn't load your logs");
+  const query = activityQuery(f);
+  return remember(`activity:${query}`, await apiJson(`/api/v1/activity?${query}`, {}, "Couldn't load your logs"));
+}
+
+/** The remembered logs for these filters, if any. */
+export function peekActivity(filters = {}) {
+  return peek(`activity:${activityQuery(filters)}`);
 }
 
 /** The zipped days older than 7 days: { archives: [{ day, entries, size_bytes }], kept_days }. */
 export async function fetchLogArchives() {
-  return apiJson("/api/v1/activity/archives", {}, "Couldn't load the archived days");
+  return remember("archives", await apiJson("/api/v1/activity/archives", {}, "Couldn't load the archived days"));
 }
 
 async function saveDownload(path, fallbackName, fallbackError) {
@@ -566,7 +603,7 @@ export async function downloadLogArchive(day) {
 export async function fetchRecentAlerts() {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const data = await apiJson(`/api/v1/alerts?start_time=${encodeURIComponent(since)}&limit=200`, {}, "Failed to load alerts");
-  return data?.alerts || [];
+  return remember("recentAlerts", data?.alerts || []);
 }
 
 /** How many alerts haven't been read yet (for the bell). */
@@ -597,7 +634,9 @@ export async function fetchDeviceAlerts(deviceId, { activeOnly = false, limit = 
   const params = new URLSearchParams({ device_id: deviceId, limit: String(limit) });
   if (activeOnly) params.append("is_active", "true");
   if (start) params.append("start_time", start.toISOString());
-  return apiJson(`/api/v1/alerts?${params.toString()}`, {}, "Failed to load alerts");
+  const data = await apiJson(`/api/v1/alerts?${params.toString()}`, {}, "Failed to load alerts");
+  if (!start && limit === 50) remember(`alerts:${deviceId}:${activeOnly}`, data);
+  return data;
 }
 
 /**

@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Flame, HeartPulse, ListTree, ShieldCheck } from "lucide-react";
 import {
-  fetchDeviceAlerts,
-  fetchDevices,
-  fetchLatestTelemetry,
+  fetchHome,
   fetchTelemetryHistory,
+  peek,
   refreshAccessToken,
   telemetrySocketUrl,
 } from "../services/api";
@@ -58,10 +57,21 @@ function mergeAlerts(prev, incoming) {
  * the device's live connection, like Task Manager's refresh. `onAlerts`
  * receives the alerts that come with each snapshot.
  */
-function useTelemetry(period, onAlerts) {
-  const [state, setState] = useState({ status: "loading", live: false });
+/** What Home showed last time (remembered by the API layer), to open with. */
+function rememberedHome() {
+  const home = peek("home");
+  const device = home?.devices?.[0];
+  if (!device) return { status: "loading", live: false };
+  const snapshot = peek(`latest:${device.id}`) || home.latest;
+  return { status: snapshot ? "ready" : "empty", live: false, device, snapshot };
+}
+
+function useTelemetry(period, onAlerts, onHome) {
+  const [state, setState] = useState(rememberedHome);
   const onAlertsRef = useRef(onAlerts);
   onAlertsRef.current = onAlerts;
+  const onHomeRef = useRef(onHome);
+  onHomeRef.current = onHome;
   // "Try again" and the browser's "online" event: fetch now and reconnect
   // without waiting for the next scheduled attempt.
   const reloadRef = useRef(() => {});
@@ -72,19 +82,27 @@ function useTelemetry(period, onAlerts) {
     const span = PERIODS.find((p) => p.id === period).ms;
     const load = async (withHistory) => {
       try {
-        const device = (await fetchDevices())?.devices?.[0];
+        // One request for the PCs, the newest reading and the open alerts.
+        // When the PC is already known (remembered), its history is asked for
+        // at the same time instead of after.
+        const known = peek("home")?.devices?.[0]?.id;
+        const historyFor = (id) => (withHistory
+          ? fetchTelemetryHistory(id, { start: new Date(Date.now() - span), points: HISTORY_POINTS }).catch(() => null)
+          : Promise.resolve(null));
+        const early = known ? historyFor(known) : null;
+        const home = await fetchHome();
+        const device = home.devices?.[0];
         if (!device) {
           if (!cancelled) setState({ status: "empty" });
           return;
         }
+        onHomeRef.current?.(home);
         // Show the latest reading as soon as it arrives; the history for the
         // graphs and averages can take longer and fills in afterwards. The
         // graphs average it into at most 30 points, so a few hundred snapshots
         // spread over the period are plenty.
-        const historyRequest = withHistory
-          ? fetchTelemetryHistory(device.id, { start: new Date(Date.now() - span), points: HISTORY_POINTS }).catch(() => null)
-          : Promise.resolve(null);
-        const snapshot = await fetchLatestTelemetry(device.id).catch(() => null);
+        const historyRequest = early && known === device.id ? early : historyFor(device.id);
+        const snapshot = home.latest;
         if (cancelled) return;
         setState((prev) => ({
           ...prev,
@@ -332,21 +350,16 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
   const setTab = onTabChange ?? setOwnTab;
   const [period, setPeriod] = useState("24h");
   const [detail, setDetail] = useState(null);
-  const [alerts, setAlerts] = useState([]);
-  const data = useTelemetry(period, (incoming) => setAlerts((prev) => mergeAlerts(prev, incoming)));
+  // Open alerts: remembered from last time, then from the Home request.
+  const [alerts, setAlerts] = useState(() => peek("home")?.alerts || []);
+  const data = useTelemetry(
+    period,
+    (incoming) => setAlerts((prev) => mergeAlerts(prev, incoming)),
+    (home) => setAlerts(home.alerts || []),
+  );
   // The PC stopped reporting (agent stopped, shut down, offline): option A.
   const pc = usePcState(data.device, data.snapshot?.timestamp);
 
-  // Open alerts for the device; the live connection keeps them current.
-  const deviceId = data.device?.id;
-  useEffect(() => {
-    if (!deviceId) return undefined;
-    let cancelled = false;
-    fetchDeviceAlerts(deviceId, { activeOnly: true })
-      .then((res) => { if (!cancelled) setAlerts(res?.alerts || []); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [deviceId]);
 
   const group = GROUPS.find((g) => g.id === tab) || null;
   const byId = useMemo(() => Object.fromEntries((group?.readings || []).map((r) => [r.id, r])), [group]);

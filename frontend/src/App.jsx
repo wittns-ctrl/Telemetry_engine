@@ -7,7 +7,13 @@ import './components/app.css';
 
 // The signed-in screens (and the charts library they use) load only when opened,
 // so landing-page visitors don't download the whole dashboard up front.
-const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+// After sign-in every page's code downloads quietly in the background
+// (PAGE_CODE), so switching pages never waits for it.
+const PAGE_CODE = [];
+const named = (load, name) => {
+  PAGE_CODE.push(load);
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+};
 const Dashboard = named(() => import('./components/Dashboard'), 'Dashboard');
 const MetricsStudioView = named(() => import('./components/MetricsStudioView'), 'MetricsStudioView');
 const LiveStreamView = named(() => import('./components/LiveStreamView'), 'LiveStreamView');
@@ -122,6 +128,13 @@ function App() {
   // down to the icon rail for the rest of the visit.
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const toggleSidebar = useCallback(() => setSidebarExpanded((prev) => !prev), []);
+
+  // Signed in: fetch the other pages' code while the first one shows.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const timer = setTimeout(() => PAGE_CODE.forEach((load) => load().catch(() => {})), 1500);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated]);
 
   // Unread alerts across all the user's PCs, for the bell in the header. New
   // alerts and "Mark all as read" (on any open page) update it at once.

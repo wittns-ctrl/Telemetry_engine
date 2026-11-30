@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Check, ShieldCheck, Sparkles, Wrench } from "lucide-react";
-import { closeAlert, fetchDevices, fetchRecentAlerts, markAlertRead, markAllAlertsRead, requestDiagnosis, requestFix } from "../services/api";
+import { closeAlert, fetchDevices, fetchRecentAlerts, markAlertRead, markAllAlertsRead, peek, requestDiagnosis, requestFix } from "../services/api";
 import { onFeed } from "../services/feed";
 import { alertWords, sortAlerts } from "./alertWords";
 import { AiScriptPanel } from "./AiScriptPanel";
@@ -47,8 +47,9 @@ function order(list) {
  * says so.
  */
 export function AlertsModal({ onClose, initialAlertId = null }) {
-  const [alerts, setAlerts] = useState(null);
-  const [devices, setDevices] = useState({});
+  // Opens with what was loaded last time, then refreshes.
+  const [alerts, setAlerts] = useState(() => (peek("recentAlerts") ? order(peek("recentAlerts")) : null));
+  const [devices, setDevices] = useState(() => Object.fromEntries((peek("devices")?.devices || []).map((d) => [d.id, d])));
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [sent, setSent] = useState(null);

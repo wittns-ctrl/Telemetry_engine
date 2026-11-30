@@ -14,6 +14,7 @@ import {
   fetchFixHistory,
   cancelFix,
   undoFix,
+  peek,
 } from "../services/api";
 import { onFeed } from "../services/feed";
 import { usePcState } from "./pcState";
@@ -310,15 +311,16 @@ export function ExactLocation({ device, onSaved }) {
  * (agent/telemetry_agent.py) and streamed here over WebSocket.
  */
 export function DevicesView({ onOpenAlerts, onOpenAlert }) {
-  const [devices, setDevices] = useState([]);
-  const [loadingDevices, setLoadingDevices] = useState(true);
+  // Opens with what was loaded last time (any page), then refreshes.
+  const [devices, setDevices] = useState(() => peek("devices")?.devices || []);
+  const [loadingDevices, setLoadingDevices] = useState(() => !peek("devices"));
   const [error, setError] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(() => peek("devices")?.devices?.[0]?.id || null);
   const [showAdd, setShowAdd] = useState(false);
 
-  const [snapshot, setSnapshot] = useState(null);
+  const [snapshot, setSnapshot] = useState(() => (selectedId ? peek(`latest:${selectedId}`) || null : null));
   const [history, setHistory] = useState([]);
-  const [alerts, setAlerts] = useState([]);
+  const [alerts, setAlerts] = useState(() => (selectedId ? peek(`alerts:${selectedId}:true`)?.alerts || [] : []));
   const [socketState, setSocketState] = useState("idle");
   const selectedIdRef = useRef(null);
 
@@ -420,11 +422,12 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
     if (!selectedId) return undefined;
     let cancelled = false;
     if (selectedIdRef.current !== selectedId) {
-      // Another PC: start clean. A refresh keeps what's shown until the new data arrives.
-      setSnapshot(null);
+      // Another PC: show what was remembered for it (or nothing) until the
+      // new data arrives. A refresh keeps what's shown.
+      setSnapshot(peek(`latest:${selectedId}`) || null);
       setHistory([]);
-      setAlerts([]);
-      setFixes([]);
+      setAlerts(peek(`alerts:${selectedId}:true`)?.alerts || []);
+      setFixes(peek(`fixes:${selectedId}`) || []);
     }
     setFixesError(null);
     setFixActionError(null);
