@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"lectio/agent/internal/api"
+	"lectio/agent/internal/config"
 	"lectio/agent/internal/models"
 	"lectio/agent/internal/retry"
 	"lectio/agent/internal/storage"
@@ -127,9 +128,10 @@ func (p *Processor) store(snap models.Snapshot) {
 
 // Uploader sends buffered readings and deletes them once the server has them.
 // Normally that's each reading as it's taken. After an outage there's a
-// backlog: then every new reading is sent on its own first (so the dashboard
-// is live at once), and the backlog follows oldest first, up to BatchSize per
-// request, in between. Each request says how many readings are still waiting.
+// backlog: then every request carries the newest reading (so the dashboard is
+// live at once) plus the oldest waiting ones, up to BacklogBatch in all, so
+// catching up keeps going even when each request takes as long as a reading
+// interval. Each request says how many readings are still waiting.
 type Uploader struct {
 	Client    *api.Client
 	Buffer    *storage.Buffer
@@ -139,6 +141,8 @@ type Uploader struct {
 	Stats     *Stats
 	// Called when the server rejects the device key (PC deleted or re-linked).
 	OnUnauthorized func()
+	// Most readings per request while catching up (0: the API's maximum, 100).
+	BacklogBatch int
 
 	backoff  *retry.Backoff
 	lastLive string // the newest batch already sent ahead of the backlog
@@ -253,16 +257,36 @@ func (u *Uploader) sendOnce(ctx context.Context) (sent bool, err error) {
 // a backlog and it hasn't gone yet, otherwise the oldest batches.
 func (u *Uploader) pick() (items []storage.Item, live bool, err error) {
 	newest, total, ok, err := u.Buffer.Newest()
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	if total <= 1 {
+		return []storage.Item{newest}, false, nil // up to date: just this reading
+	}
+	size := u.BacklogBatch
+	if size <= 0 {
+		size = config.MaxBatchSize
+	}
+	if total <= u.BatchSize {
+		size = u.BatchSize // a short gap: the usual batch
+	}
+	// Names order by time: a reading newer than the last one sent ahead goes
+	// in front, with the oldest waiting ones after it in the same request.
+	live = newest.Name > u.lastLive
+	if live {
+		items = append(items, newest)
+		size--
+	}
+	older, err := u.Buffer.Take(size)
 	if err != nil {
 		return nil, false, err
 	}
-	// Names order by time: only a reading newer than the last one sent ahead
-	// goes ahead; the rest of the backlog follows oldest first.
-	if ok && total > 1 && newest.Name > u.lastLive {
-		return []storage.Item{newest}, true, nil
+	for _, it := range older {
+		if it.Name != newest.Name || !live {
+			items = append(items, it)
+		}
 	}
-	items, err = u.Buffer.Take(u.BatchSize)
-	return items, false, err
+	return items, live, nil
 }
 
 func (u *Uploader) remove(items []storage.Item) {

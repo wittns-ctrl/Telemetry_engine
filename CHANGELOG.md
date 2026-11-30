@@ -5,6 +5,15 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.5.2 — 2026-11-30
+
+### Fixed
+- **Catching up stalled on a slow connection (1.5.1):** when each upload took
+  as long as the 5-second reading interval, only new readings were sent and
+  the saved ones never went. Now every upload carries the newest reading plus
+  up to 99 of the oldest saved ones, so the dashboard stays live and a backlog
+  of thousands of readings clears in minutes.
+
 ## Agent 1.5.1 — 2026-11-30 (deploy the API first)
 
 ### Changed

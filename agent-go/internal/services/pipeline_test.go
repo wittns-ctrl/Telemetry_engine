@@ -126,10 +126,9 @@ func TestOfflineReadingsAreKeptThenSentInBatches(t *testing.T) {
 
 	f.down.Store(false) // back online
 	waitFor(t, "everything uploaded", func() bool { return f.count() == 12 && buf.Stats().Batches == 0 })
-	// The newest reading goes first on its own (the dashboard is live at
-	// once), then the other 11 at most 5 per request.
-	if got := f.batches.Load(); got != 4 {
-		t.Fatalf("sent in %d requests, want 4", got)
+	// A backlog goes in big requests (up to 100), the newest reading in front.
+	if got := f.batches.Load(); got != 1 {
+		t.Fatalf("sent in %d requests, want 1", got)
 	}
 }
 
@@ -139,10 +138,8 @@ func TestResentReadingsAreNotStoredTwice(t *testing.T) {
 	reading := models.Reading{EventID: "evt-same-001", Snapshot: models.Snapshot{SensorID: "agent-test"}}
 	_ = buf.Put(models.Batch{Readings: []models.Reading{reading}})
 	_ = buf.Put(models.Batch{Readings: []models.Reading{reading}}) // e.g. resent after a timeout
-	for i := 0; i < 2; i++ { // the newest goes alone first, then the rest
-		if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
-			t.Fatal(sent, err)
-		}
+	if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
+		t.Fatal(sent, err)
 	}
 	if f.count() != 1 || u.Stats.Duplicates.Load() != 1 || buf.Stats().Batches != 0 {
 		t.Fatalf("stored=%d dup=%d left=%d", f.count(), u.Stats.Duplicates.Load(), buf.Stats().Batches)
@@ -154,10 +151,8 @@ func TestRefusedReadingsDontBlockTheQueue(t *testing.T) {
 	u, buf := uploader(t, c)
 	put(buf, 2)
 	f.status.Store(422)
-	for i := 0; i < 2; i++ { // the newest goes alone first, then the rest
-		if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
-			t.Fatal(sent, err)
-		}
+	if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
+		t.Fatal(sent, err)
 	}
 	if buf.Stats().Batches != 0 || u.Stats.Rejected.Load() != 2 {
 		t.Fatal("refused readings not dropped")
@@ -210,10 +205,8 @@ func TestOnlyInvalidDataIsDropped(t *testing.T) {
 		u, buf := uploader(t, c)
 		put(buf, 2)
 		f.status.Store(code)
-		for i := 0; i < 2; i++ { // the newest goes alone first, then the rest
-			if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
-				t.Fatalf("%d: %v %v", code, sent, err)
-			}
+		if sent, err := u.sendOnce(context.Background()); !sent || err != nil {
+			t.Fatalf("%d: %v %v", code, sent, err)
 		}
 		if buf.Stats().Batches != 0 || u.Stats.Rejected.Load() != 2 {
 			t.Fatalf("%d: invalid readings not dropped", code)

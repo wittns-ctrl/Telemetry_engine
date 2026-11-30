@@ -58,29 +58,40 @@ func recordingServer(t *testing.T) (*[]sentBatch, *sync.Mutex, *api.Client) {
 func TestBacklogSendsTheNewestReadingFirst(t *testing.T) {
 	got, mu, c := recordingServer(t)
 	u, buf := uploader(t, c)
-	for i := 0; i < 10; i++ {
-		_ = buf.Put(models.Batch{Readings: []models.Reading{{EventID: NewEventID(), Snapshot: models.Snapshot{SensorID: fmt.Sprintf("r%02d", i)}}}})
+	u.BacklogBatch = 10
+	add := func(name string) {
+		_ = buf.Put(models.Batch{Readings: []models.Reading{{EventID: NewEventID(), Snapshot: models.Snapshot{SensorID: name}}}})
 		time.Sleep(2 * time.Millisecond) // file names order by time
 	}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 30; i++ {
+		add(fmt.Sprintf("old%02d", i))
+	}
+	// A new reading arrives before every request, as when each upload takes
+	// as long as the reading interval (a slow server). Catching up must still
+	// move forward, with the newest reading in front every time.
+	for round := 0; round < 4; round++ {
+		live := fmt.Sprintf("new%d", round)
+		add(live)
 		if _, err := u.sendOnce(context.Background()); err != nil {
 			t.Fatal(err)
 		}
+		mu.Lock()
+		last := (*got)[len(*got)-1]
+		mu.Unlock()
+		if last.sensors[0] != live {
+			t.Fatalf("round %d: the newest reading should be first: %+v", round, last)
+		}
+		if round == 0 && (len(last.sensors) != 10 || last.sensors[1] != "old00" || last.waiting != 21) {
+			t.Fatalf("the newest, then the oldest waiting, 10 in all: %+v", last)
+		}
+	}
+	if n := buf.Stats().Batches; n != 0 {
+		t.Fatalf("backlog not cleared: %d left", n)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(*got) != 3 {
-		t.Fatalf("%d requests", len(*got))
-	}
-	first, second, third := (*got)[0], (*got)[1], (*got)[2]
-	if len(first.sensors) != 1 || first.sensors[0] != "r09" || first.waiting != 9 {
-		t.Fatalf("first request should be the newest reading alone with 9 waiting: %+v", first)
-	}
-	if second.sensors[0] != "r00" || len(second.sensors) != 5 || second.waiting != 4 {
-		t.Fatalf("then the backlog, oldest first: %+v", second)
-	}
-	if third.waiting != 0 {
-		t.Fatalf("the last request says nothing is waiting: %+v", third)
+	if (*got)[3].waiting != 0 {
+		t.Fatalf("the last request says nothing is waiting: %+v", (*got)[3])
 	}
 }
 
