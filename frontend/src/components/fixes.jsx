@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ListChecks, Sparkles, Undo2, Wrench } from "lucide-react";
-import { fixState } from "./fixState";
-import { fetchFixSuggestions } from "../services/api";
+import { fixState, useLiveFixLevel } from "./fixState";
+import { fetchFixSuggestions, updateDevice, updateProfile } from "../services/api";
+import { emitFeed } from "../services/feed";
 import { Card, Chip, Head, Ico, Empty } from "./ui";
 import { cx, timeAgo } from "./format";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -55,6 +56,75 @@ export function FixStatusLine({ fix, pc, onUndo, onCancel, busy }) {
 }
 
 /**
+ * "Only suggest" stops every fix and script. This switches the account to
+ * the recommended level from where the person is stuck, after a yes.
+ */
+export function EnableFixes() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="bk gr" onClick={() => setOpen(true)}>
+        <Wrench strokeWidth={2} aria-hidden="true" /> Let Lectio fix my PCs
+      </button>
+      <ConfirmDialog
+        open={open}
+        tone="good"
+        icon={Wrench}
+        title="Let Lectio fix your PCs?"
+        confirmLabel="Turn on fixes"
+        busyLabel="Saving…"
+        onConfirm={async () => {
+          const updated = await updateProfile({ fixLevel: "standard" });
+          emitFeed({ type: "user", user: updated }); // every open view updates at once
+          setOpen(false);
+        }}
+        onCancel={() => setOpen(false)}
+      >
+        <p>Your account changes from <b>Only suggest</b> to <b>Fix small things, ask for big ones</b>:</p>
+        <ul className="cf-list">
+          <li>Small fixes run as soon as you choose them.</li>
+          <li>Big fixes and every Lectio AI script still need someone at the PC to read them and click Allow.</li>
+          <li>You can change this any time in Settings, under Fixes.</li>
+        </ul>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/** "Let Lectio AI run scripts" is off for this PC: switch it on from the alert, after a yes. */
+export function EnableAiScripts({ device }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="bk gr" onClick={() => setOpen(true)}>
+        <Sparkles strokeWidth={2} aria-hidden="true" /> Turn on AI scripts for {device.device_name}
+      </button>
+      <ConfirmDialog
+        open={open}
+        tone="good"
+        icon={Sparkles}
+        title={`Let Lectio AI run scripts on ${device.device_name}?`}
+        confirmLabel="Turn on"
+        busyLabel="Saving…"
+        onConfirm={async () => {
+          const updated = await updateDevice(device.id, { ai_scripts_enabled: true });
+          emitFeed({ type: "device", device: updated });
+          setOpen(false);
+        }}
+        onCancel={() => setOpen(false)}
+      >
+        <ul className="cf-list">
+          <li>You see every script and its plain steps before it's sent.</li>
+          <li>Each script is checked for safety on the server and on the PC.</li>
+          <li>Someone at {device.device_name} must read it and click Allow before it runs.</li>
+          <li>You can switch it off again on My PCs.</li>
+        </ul>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/**
  * Design A: the fix options for one alert, as radio cards with "Fix it".
  * onFix({ fixId }) sends the chosen fix; it should throw on failure.
  */
@@ -66,6 +136,7 @@ export function FixOptions({ device, alert, onFix, confirm = true }) {
   const [sendError, setSendError] = useState(null);
   const [showSteps, setShowSteps] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const liveLevel = useLiveFixLevel();
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +157,7 @@ export function FixOptions({ device, alert, onFix, confirm = true }) {
   if (!data.options.length) return <p className="txt fx-pad">There's nothing Lectio can do about this one yet.</p>;
 
   const option = data.options.find((o) => o.id === picked);
-  const suggestOnly = data.fix_level === "suggest";
+  const suggestOnly = (liveLevel ?? data.fix_level) === "suggest";
   const hands = option?.manual || suggestOnly;
   const name = `fix-${alert.id}`;
 
@@ -138,7 +209,13 @@ export function FixOptions({ device, alert, onFix, confirm = true }) {
       </div>
 
       {suggestOnly && !option?.manual && (
-        <p className="note">Lectio only suggests fixes on your account, so here's how to do it yourself. You can let Lectio fix your PCs in Settings.</p>
+        <>
+          <p className="note">
+            Your account is set to <b>Only suggest</b>, so Lectio shows you how to do it yourself and never changes your PCs.
+            To let Lectio fix it for you, turn fixes on.
+          </p>
+          <div><EnableFixes /></div>
+        </>
       )}
       {showSteps && option && <p className="note fx-steps"><ListChecks strokeWidth={1.9} aria-hidden="true" />{option.how_to || option.summary}</p>}
 

@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Play, Sparkles } from "lucide-react";
 import { requestAiScript, runAiScript } from "../services/api";
+import { onFeed } from "../services/feed";
+import { EnableAiScripts, EnableFixes } from "./fixes";
+import { useLiveFixLevel } from "./fixState";
 
 /**
  * Solve with AI (approved design A): inside the alert, below the usual fixes.
@@ -11,6 +14,13 @@ import { requestAiScript, runAiScript } from "../services/api";
 export function AiScriptPanel({ device, alert }) {
   const [state, setState] = useState({ step: "idle" }); // idle, writing, ready, sending, sent, error
   const [showScript, setShowScript] = useState(false);
+  // The two switches that allow running, kept current when they change on
+  // any open page (Settings, My PCs, or the buttons below).
+  const liveLevel = useLiveFixLevel();
+  const [livePcOn, setLivePcOn] = useState(null);
+  useEffect(() => onFeed((msg) => {
+    if (msg.type === "device" && msg.device?.id === device.id) setLivePcOn(Boolean(msg.device.ai_scripts_enabled));
+  }), [device.id]);
 
   const write = async () => {
     setState({ step: "writing" });
@@ -49,6 +59,11 @@ export function AiScriptPanel({ device, alert }) {
 
   const s = state.script;
   const scriptId = `ais-code-${s.id}`;
+  // Why it can't run: the account only suggests fixes, or AI scripts are off
+  // for this PC. The server checks both again when it's sent.
+  const suggestOnly = liveLevel ? liveLevel === "suggest" : Boolean(s.why_not?.startsWith("Your account only suggests"));
+  const pcOn = livePcOn ?? Boolean(device.ai_scripts_enabled);
+  const canRun = !suggestOnly && pcOn;
   return (
     <div className="ais">
       <p className="ais-by"><Sparkles strokeWidth={2} aria-hidden="true" />Lectio AI suggests</p>
@@ -64,14 +79,25 @@ export function AiScriptPanel({ device, alert }) {
         <p className="ap-sent" role="status">Sent to {device.device_name}. Someone there must read the script and click Yes before it runs. You can follow it on My Devices.</p>
       ) : (
         <div className="row ac wrap ais-go">
-          <button type="button" className="ais-run" onClick={run} disabled={!s.can_run || state.step === "sending"}>
+          <button type="button" className="ais-run" onClick={run} disabled={!canRun || state.step === "sending"}>
             <Play strokeWidth={2.2} aria-hidden="true" />
             {state.step === "sending" ? "Sending…" : `Run on ${device.device_name}`}
           </button>
           <span className={s.risk === "low" ? "ais-chip low" : "ais-chip mid"}>{s.risk === "low" ? "Only looks, changes nothing" : "Changes settings"}</span>
         </div>
       )}
-      {!s.can_run && s.why_not && <p className="note" role="note">{s.why_not}</p>}
+      {state.step !== "sent" && suggestOnly && (
+        <div className="note col" role="note" style={{ gap: "calc(4 * var(--u))" }}>
+          <span>Run is off because your account is set to <b>Only suggest</b>: Lectio never changes your PCs on its own.</span>
+          <div><EnableFixes /></div>
+        </div>
+      )}
+      {state.step !== "sent" && !suggestOnly && !pcOn && (
+        <div className="note col" role="note" style={{ gap: "calc(4 * var(--u))" }}>
+          <span>Run is off because Lectio AI scripts are switched off for {device.device_name}.</span>
+          <div><EnableAiScripts device={device} /></div>
+        </div>
+      )}
       {state.runError && <p className="note w" role="alert">{state.runError}</p>}
     </div>
   );

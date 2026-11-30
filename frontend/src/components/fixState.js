@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { onFeed } from "../services/feed";
 import { Check, CircleSlash, Hourglass, Undo2, Wrench, X } from "lucide-react";
 
 // Plain-language wording for fixes, shared by fixes.jsx and SettingsView.
@@ -48,4 +50,13 @@ export function fixState(fix, pc = "your PC") {
     default:
       return { tone: "n", icon: Wrench, text: fix.status };
   }
+}
+
+/** The account's fix level as it changes on any open page (null until it does). */
+export function useLiveFixLevel() {
+  const [level, setLevel] = useState(null);
+  useEffect(() => onFeed((msg) => {
+    if (msg.type === "user" && msg.user?.fix_level) setLevel(msg.user.fix_level);
+  }), []);
+  return level;
 }
