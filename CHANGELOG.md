@@ -5,6 +5,28 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.5.0 — 2026-11-30 (deploy the API first)
+
+### Added
+- **PC removed on the website:** the agent is told the next time it checks in,
+  stops sending, and asks the person at the PC (Windows Yes/No box) whether to
+  uninstall itself. No keeps it installed but idle until it's linked again.
+- **`lectio-agent uninstall`** asks whether to remove the PC from the Lectio
+  account too (`-keep-account` to skip the question).
+- **Settings on every check-in:** switching location on or off on the website
+  reaches the PC within seconds instead of at the next 2-minute poll.
+
+### Server and website (same release)
+- One reading a minute is saved (each PC about 23 MB); every reading is still
+  checked for alerts and shown live.
+- PC status (agent stopped, shut down, asleep, offline) with a banner and grey
+  "Paused" readings; an internet / server-down strip on every page.
+- Alerts: read state, Mark all as read, "still happening" or "stopped, lasted"
+  on each alert, cause and fix for stopped alerts.
+- Logs page under Advanced: filters, search, download as a spreadsheet, and
+  zipped daily archives kept 90 days.
+- Settings apply at once on every open page; My PCs Refresh reloads everything.
+
 ## Agent 1.3.0 — 2026-11-28 (deploy the API first)
 
 ### Added
