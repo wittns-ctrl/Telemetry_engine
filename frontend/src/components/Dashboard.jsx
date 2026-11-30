@@ -144,7 +144,7 @@ function useTelemetry(period, onAlerts) {
         } catch {
           return;
         }
-        if (data.type === "telemetry" && data.telemetry) {
+        if (data.type === "telemetry" && data.telemetry && !data.backlog) {
           const snap = { ...data.telemetry, timestamp: data.timestamp || data.telemetry.timestamp };
           const cutoff = Date.now() - span;
           setState((prev) => ({
@@ -383,7 +383,7 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
   const status = (
     <span className="sub r">
       {live && !pc.paused && <span className="live-dot">Live</span>}
-      {pc.paused && <span className="chip paused">Offline</span>}
+      {pc.paused && <span className="chip paused">{pc.catchingUp ? "Catching up" : "Offline"}</span>}
       {device.device_name}
       {tab === "storage" && snapshot.storage?.[0]?.device_name ? ` · ${snapshot.storage[0].device_name}` : ""}
       {` · updated ${timeAgo(snapshot.timestamp)}`}

@@ -214,6 +214,9 @@ class Device(Document):
     goodbye_reason: Optional[str] = Field(None, max_length=16, description="shutdown, sleep or stop")
     offline_since: Optional[datetime] = Field(None, description="Silent since (set by the offline watch)")
     offline_expected: bool = Field(False, description="The silence followed a goodbye")
+    # Readings still waiting on the PC (a backlog after an outage), as the
+    # agent reports with each upload (app/services/pc_status.py).
+    backlog: int = Field(0, ge=0, description="Readings still waiting on the PC")
     # The latest antivirus report (the agent refreshes it every 2 minutes).
     security: Optional[SecurityMetrics] = Field(None, description="Latest antivirus status and threats")
     # Exact location: off until the owner switches it on for this PC. Only

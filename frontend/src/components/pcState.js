@@ -36,7 +36,9 @@ export function usePcState(device, lastReadingAt) {
   const id = device?.id;
 
   useEffect(() => onFeed((msg) => {
-    if (msg.type === "device_status" && msg.device_id === id) setPushed({ id, status: msg.status, since: msg.since });
+    if (msg.type === "device_status" && msg.device_id === id) {
+      setPushed({ id, status: msg.status, since: msg.since, backlog: msg.backlog });
+    }
   }), [id]);
 
   useEffect(() => {
@@ -50,6 +52,18 @@ export function usePcState(device, lastReadingAt) {
   const since = fromFeed ? fromFeed.since : device.status_since;
   const last = lastReadingAt ? new Date(lastReadingAt).getTime() : 0;
   const fresh = last && now - last < STALE_MS;
+  // Online and uploading the readings it saved while it was offline.
+  if (status === "catching_up") {
+    const left = fromFeed?.backlog ?? device.backlog ?? 0;
+    const about = left > 0 ? `about ${left.toLocaleString()} readings` : "the readings";
+    return {
+      paused: !fresh, catchingUp: true, status,
+      title: `${device.device_name} is back online and catching up`,
+      text: fresh
+        ? `These readings are live. It's also uploading ${about} it saved while it was offline; graphs fill in as they arrive.`
+        : `It's uploading ${about} it saved while it was offline. Live readings show here in a moment.`,
+    };
+  }
   // A reading newer than the server's "stopped" means it's back.
   const stoppedAfterReading = status && status !== "online" && status !== "never" && !(fresh && since && last > new Date(since).getTime());
   if (stoppedAfterReading) return { paused: true, status, ...words(status, device.device_name, since || lastReadingAt) };

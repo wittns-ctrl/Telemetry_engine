@@ -36,6 +36,7 @@ type Buffer struct {
 	seq     uint64
 	dropped atomic.Int64 // batches deleted unsent because of the limits
 	corrupt atomic.Int64
+	files   atomic.Int64 // batch files at the last listing (Take, Newest)
 }
 
 type Item struct {
@@ -195,6 +196,39 @@ func (b *Buffer) Oldest() (item Item, ok bool, err error) {
 	return Item{}, false, nil
 }
 
+// Newest returns the most recent buffered batch and how many batches are
+// buffered in all; ok=false when there is none. After an outage the uploader
+// sends it first, so the dashboard goes live at once while older readings
+// follow behind it.
+func (b *Buffer) Newest() (item Item, total int, ok bool, err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entries, err := b.listLocked()
+	if err != nil {
+		return Item{}, 0, false, err
+	}
+	b.files.Store(int64(len(entries)))
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i]
+		path := filepath.Join(b.dir, e.name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var batch models.Batch
+		if json.Unmarshal(data, &batch) != nil || len(batch.Readings) == 0 {
+			_ = os.Remove(path)
+			b.corrupt.Add(1)
+			continue
+		}
+		return Item{Name: e.name, Batch: batch, Bytes: e.size}, len(entries), true, nil
+	}
+	return Item{}, len(entries), false, nil
+}
+
+// Files is how many batches were buffered at the last listing.
+func (b *Buffer) Files() int { return int(b.files.Load()) }
+
 // Take returns the oldest buffered batches holding at most maxReadings
 // readings in all (always at least one batch when any exist), oldest first.
 // Readings are buffered as they're taken, so while the PC is online this is
@@ -209,6 +243,7 @@ func (b *Buffer) Take(maxReadings int) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.files.Store(int64(len(entries)))
 	var items []Item
 	count := 0
 	for _, e := range entries {

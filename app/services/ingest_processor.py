@@ -17,6 +17,7 @@ readings still waiting, never the readings themselves.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import logging
 import threading
 import time
@@ -29,6 +30,10 @@ from app.services.anomaly_engine import anomaly_engine
 from app.db.monitoring import percentile
 
 logger = logging.getLogger(__name__)
+
+
+# Readings older than this when they arrive are a backlog, not live.
+BACKLOG_AGE = timedelta(minutes=2)
 
 
 @dataclass
@@ -118,6 +123,7 @@ class IngestProcessor:
                 logger.error(f"Anomaly detection failed for device {job.device_id}: {e}")
 
         newest = job.snapshots[-1]
+        ts = newest.timestamp if newest.timestamp.tzinfo else newest.timestamp.replace(tzinfo=timezone.utc)
         await manager.broadcast_to_device(
             job.user_id,
             job.device_id,
@@ -127,6 +133,9 @@ class IngestProcessor:
                 "timestamp": newest.timestamp.isoformat(),
                 "telemetry": newest.model_dump(mode="json"),
                 "alerts": alerts,
+                # Old readings a PC is catching up on: pages keep showing the
+                # live ones instead (they arrive first, newest-first upload).
+                "backlog": datetime.now(timezone.utc) - ts > BACKLOG_AGE,
             },
         )
         if alerts:

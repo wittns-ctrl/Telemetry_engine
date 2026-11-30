@@ -16,6 +16,7 @@ subscribers. The server never reads its own hardware.
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
@@ -26,6 +27,7 @@ from app.core.security import hash_token
 from app.models.telemetry import Device, TelemetrySnapshot, telemetry_retention_seconds
 from app.schemas.api import TelemetryIngestResponse
 from app.services.ingest_processor import Job, ingest_processor
+from app.services.pc_status import note_backlog
 from app.services.telemetry_store import store_readings
 
 logger = logging.getLogger(__name__)
@@ -123,6 +125,8 @@ class IngestReading(TelemetrySnapshot):
 
 class IngestBatch(BaseModel):
     readings: list[IngestReading] = Field(..., min_length=1)
+    # Agents from 1.5.0 say how many readings are still waiting on the PC.
+    waiting: Optional[int] = Field(None, ge=0, description="Readings still buffered on the PC after this batch")
 
     @field_validator("readings")
     @classmethod
@@ -177,6 +181,8 @@ async def ingest_batch(
     new = stored.new_readings()
     if new:
         await ingest_processor.submit(device, new)
+    if batch.waiting is not None:
+        await note_backlog(device, batch.waiting)
 
     return IngestBatchResponse(
         received=len(batch.readings),

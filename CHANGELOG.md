@@ -5,6 +5,16 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.5.1 — 2026-11-30 (deploy the API first)
+
+### Changed
+- **Back online after an outage:** the newest reading is sent first, so the
+  dashboard is live at once; the readings saved while offline follow behind
+  it, oldest first. Each upload says how many are still waiting.
+- The website shows "back online and catching up" (with how many readings
+  are left) instead of "stopped reporting", and old readings arriving late
+  no longer replace the live ones on screen.
+
 ## Agent 1.5.0 — 2026-11-30 (deploy the API first)
 
 ### Added

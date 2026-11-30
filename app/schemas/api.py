@@ -49,6 +49,7 @@ class DeviceResponse(BaseModel):
     is_active: bool = Field(True, description="Whether device is actively reporting")
     status: str = Field("never", description="online, agent_stopped, pc_off, asleep, offline or never (app/services/pc_status.py)")
     status_since: Optional[datetime] = Field(None, description="When the PC stopped reporting, unless online")
+    backlog: int = Field(0, description="Readings still waiting on the PC while it catches up")
     created_at: datetime = Field(..., description="Device registration timestamp")
     
     model_config = ConfigDict(from_attributes=True)

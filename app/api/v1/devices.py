@@ -53,6 +53,7 @@ def _to_response(device: Device) -> DeviceResponse:
     return DeviceResponse(
         status=pc_status,
         status_since=since,
+        backlog=device.backlog if pc_status == "catching_up" else 0,
         id=str(device.id),
         device_name=device.device_name,
         system_uuid=device.system_uuid,

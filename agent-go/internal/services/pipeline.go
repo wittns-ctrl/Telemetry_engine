@@ -125,8 +125,11 @@ func (p *Processor) store(snap models.Snapshot) {
 
 // ------------------------------------------------------------------ uploader
 
-// Uploader sends buffered readings, oldest first, up to BatchSize per
-// request, and deletes them once the server has them.
+// Uploader sends buffered readings and deletes them once the server has them.
+// Normally that's each reading as it's taken. After an outage there's a
+// backlog: then every new reading is sent on its own first (so the dashboard
+// is live at once), and the backlog follows oldest first, up to BatchSize per
+// request, in between. Each request says how many readings are still waiting.
 type Uploader struct {
 	Client    *api.Client
 	Buffer    *storage.Buffer
@@ -137,7 +140,8 @@ type Uploader struct {
 	// Called when the server rejects the device key (PC deleted or re-linked).
 	OnUnauthorized func()
 
-	backoff *retry.Backoff
+	backoff  *retry.Backoff
+	lastLive string // the newest batch already sent ahead of the backlog
 }
 
 const (
@@ -196,14 +200,26 @@ func (u *Uploader) Run(ctx context.Context) {
 
 // sendOnce sends one request's worth. sent=false with no error means the buffer is empty.
 func (u *Uploader) sendOnce(ctx context.Context) (sent bool, err error) {
-	items, err := u.Buffer.Take(u.BatchSize)
+	items, live, err := u.pick()
 	if err != nil || len(items) == 0 {
 		return false, err
+	}
+	// Marked as sent only once the server has answered, so a failed attempt
+	// sends the newest reading first again next time.
+	markLive := func() {
+		if live {
+			u.lastLive = items[0].Name
+		}
 	}
 	var batch models.Batch
 	for _, it := range items {
 		batch.Readings = append(batch.Readings, it.Batch.Readings...)
 	}
+	waiting := u.Buffer.Files() - len(items)
+	if waiting < 0 {
+		waiting = 0
+	}
+	batch.Waiting = &waiting
 	resp, err := u.Client.SendBatch(ctx, batch)
 	var status *api.StatusError
 	if errors.As(err, &status) && status.RefusesData() {
@@ -214,12 +230,14 @@ func (u *Uploader) sendOnce(ctx context.Context) (sent bool, err error) {
 		u.Stats.Rejected.Add(int64(len(batch.Readings)))
 		u.Log.Error("the server refused readings; dropping them", "readings", len(batch.Readings), "error", err)
 		u.remove(items)
+		markLive()
 		return true, nil
 	}
 	if err != nil {
 		return false, err
 	}
 	u.remove(items)
+	markLive()
 	u.Stats.Linked.Store(true)
 	u.Stats.Uploaded.Add(int64(resp.Stored))
 	u.Stats.Duplicates.Add(int64(resp.Duplicates))
@@ -229,6 +247,22 @@ func (u *Uploader) sendOnce(ctx context.Context) (sent bool, err error) {
 		u.Log.Info("server already had some readings (resent after a timeout)", "duplicates", resp.Duplicates)
 	}
 	return true, nil
+}
+
+// pick chooses what to send next: the newest reading on its own when there's
+// a backlog and it hasn't gone yet, otherwise the oldest batches.
+func (u *Uploader) pick() (items []storage.Item, live bool, err error) {
+	newest, total, ok, err := u.Buffer.Newest()
+	if err != nil {
+		return nil, false, err
+	}
+	// Names order by time: only a reading newer than the last one sent ahead
+	// goes ahead; the rest of the backlog follows oldest first.
+	if ok && total > 1 && newest.Name > u.lastLive {
+		return []storage.Item{newest}, true, nil
+	}
+	items, err = u.Buffer.Take(u.BatchSize)
+	return items, false, err
 }
 
 func (u *Uploader) remove(items []storage.Item) {

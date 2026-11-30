@@ -481,7 +481,8 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
           upsertFix(data.fix);
           return;
         }
-        if (data.type === "telemetry" && data.telemetry) {
+        // Old readings the PC is catching up on don't replace the live ones.
+        if (data.type === "telemetry" && data.telemetry && !data.backlog) {
           setSnapshot(data.telemetry);
           pushPoint(data.telemetry);
         }
@@ -617,7 +618,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
             <div className="row ac wrap">
               <b className="t9">{selected.device_name}</b>
               {pc.paused
-                ? <span className="chip paused">Offline</span>
+                ? <span className="chip paused">{pc.catchingUp ? "Catching up" : "Offline"}</span>
                 : <Chip tone={live ? undefined : "n"}>{live ? "Live" : socketState === "connecting" ? "Connecting…" : "Offline"}</Chip>}
               <span className="sub">
                 {selected.os_info ? `${selected.os_info} · ` : ""}

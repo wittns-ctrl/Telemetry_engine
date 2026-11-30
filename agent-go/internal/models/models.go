@@ -146,6 +146,9 @@ type Reading struct {
 
 type Batch struct {
 	Readings []Reading `json:"readings"`
+	// Readings still buffered on the PC after this batch (a backlog after an
+	// outage), so the website can say the PC is catching up. 0 = up to date.
+	Waiting *int `json:"waiting,omitempty"`
 }
 
 // BatchResponse is POST /telemetry/ingest/batch's reply.

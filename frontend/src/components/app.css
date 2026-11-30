@@ -608,6 +608,9 @@
   .paused-zone .card:not(.mapcard) *, .paused-zone .pill * { color: var(--ink-400) !important; border-color: var(--ink-200) !important; }
   .paused-zone .card:not(.mapcard)::after, .paused-zone .pill::after { content: "Paused"; position: absolute; top: calc(5 * var(--u)); right: calc(5 * var(--u)); padding: 1px 8px; border-radius: 999px; background: var(--ink-200); font-size: 11px; font-weight: 600; color: var(--ink-600); }
   .chip.paused { background: var(--ink-200); color: var(--ink-600); }
+  .pc-paused.catch { background: var(--green-soft); color: var(--green-deep); }
+  .pc-paused.catch svg { color: var(--green-dark); }
+  .pc-paused.catch span span { color: var(--green-deep); }
   /* Alerts (option A): a status pill on every row and an unread dot. */
   .am-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .am-readall { padding: 0; border: 0; background: none; font-size: var(--fs-1); font-weight: 600; text-decoration: underline; color: inherit; cursor: pointer; }

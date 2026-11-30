@@ -13,7 +13,7 @@ from app.models.alert import AlertSeverity, AnomalyAlertDocument
 from app.models.audit_log import AuditEventType, AuditLog
 from app.models.log_archive import LogArchive
 from app.models.removed_device import RemovedDevice
-from app.models.telemetry import Device
+from app.models.telemetry import Device, TelemetrySnapshot
 from app.services import log_archive
 from app.services.pc_status import status_of
 
@@ -220,3 +220,46 @@ class TestLogDownload:
 
     async def test_needs_sign_in(self, async_client):
         assert (await async_client.get("/api/v1/activity/export")).status_code == 401
+
+
+class TestCatchingUp:
+    def _batch(self, waiting, minutes_ago=0, n=1):
+        ts = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+        return {"waiting": waiting, "readings": [
+            {"event_id": f"evt-catch-{minutes_ago:04d}-{i:03d}", "timestamp": (ts + timedelta(seconds=i)).isoformat(),
+             "sensor_id": "agent-1"} for i in range(n)]}
+
+    async def test_backlog_shows_catching_up_then_online(self, async_client, auth_headers, keyed_device):
+        with patch(ANNOUNCE, AsyncMock()) as announce:
+            r = await async_client.post("/api/v1/telemetry/ingest/batch", headers=AGENT, json=self._batch(1200))
+            assert r.status_code == 202
+            sent = [c.args[1] for c in announce.await_args_list if c.args[1]["type"] == "device_status"]
+            assert sent[-1]["status"] == "catching_up" and sent[-1]["backlog"] == 1200
+            d = (await async_client.get("/api/v1/devices", headers=auth_headers)).json()["devices"][0]
+            assert d["status"] == "catching_up" and d["backlog"] == 1200
+
+            announce.reset_mock()
+            await async_client.post("/api/v1/telemetry/ingest/batch", headers=AGENT, json=self._batch(1100, 30))
+            assert not [c for c in announce.await_args_list if c.args[1]["type"] == "device_status"]  # throttled
+
+            await async_client.post("/api/v1/telemetry/ingest/batch", headers=AGENT, json=self._batch(0, 60))
+            sent = [c.args[1] for c in announce.await_args_list if c.args[1]["type"] == "device_status"]
+            assert sent[-1]["status"] == "online"
+        d = (await async_client.get("/api/v1/devices", headers=auth_headers)).json()["devices"][0]
+        assert d["status"] == "online" and d["backlog"] == 0
+
+    async def test_old_agents_without_waiting_still_work(self, async_client, keyed_device):
+        body = self._batch(0)
+        del body["waiting"]
+        r = await async_client.post("/api/v1/telemetry/ingest/batch", headers=AGENT, json=body)
+        assert r.status_code == 202
+
+    async def test_backlog_readings_are_flagged_for_live_pages(self, keyed_device):
+        from app.services.ingest_processor import Job, ingest_processor
+        old = TelemetrySnapshot(timestamp=datetime.now(timezone.utc) - timedelta(hours=5), sensor_id="agent-1")
+        new = TelemetrySnapshot(timestamp=datetime.now(timezone.utc), sensor_id="agent-1")
+        with patch("app.services.ingest_processor.manager.broadcast_to_device", AsyncMock()) as b:
+            await ingest_processor.process(Job(str(keyed_device.user_id), str(keyed_device.id), "PC", [old], 0.0))
+            await ingest_processor.process(Job(str(keyed_device.user_id), str(keyed_device.id), "PC", [new], 0.0))
+        flags = [c.args[2]["backlog"] for c in b.await_args_list if c.args[2].get("type") == "telemetry"]
+        assert flags == [True, False]
