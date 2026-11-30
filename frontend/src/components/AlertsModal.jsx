@@ -28,6 +28,13 @@ export function AlertState({ alert }) {
   return <span className="am-state off">{how} {clock(end)} · lasted {lasted(alert.created_at, end)}</span>;
 }
 
+/**
+ * What the window lists: alerts not read yet, and anything still happening
+ * (read or not, an ongoing problem never drops out of sight). Read alerts
+ * that have stopped stay in Logs.
+ */
+const shown = (a) => !a.read_at || a.is_active !== false;
+
 /** Still-happening first (worst first), then the ones that stopped, newest first. */
 function order(list) {
   const on = sortAlerts(list.filter((a) => a.is_active !== false));
@@ -46,9 +53,9 @@ function order(list) {
  * with its diagnosis already on the way; if it has cleared since, the list
  * says so.
  */
-export function AlertsModal({ onClose, initialAlertId = null }) {
+export function AlertsModal({ onClose, onOpenLogs, initialAlertId = null }) {
   // Opens with what was loaded last time, then refreshes.
-  const [alerts, setAlerts] = useState(() => (peek("recentAlerts") ? order(peek("recentAlerts")) : null));
+  const [alerts, setAlerts] = useState(() => (peek("recentAlerts") ? order(peek("recentAlerts").filter(shown)) : null));
   const [devices, setDevices] = useState(() => Object.fromEntries((peek("devices")?.devices || []).map((d) => [d.id, d])));
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -61,7 +68,8 @@ export function AlertsModal({ onClose, initialAlertId = null }) {
     Promise.all([fetchRecentAlerts(), fetchDevices().catch(() => null)])
       .then(([list, res]) => {
         if (cancelled) return;
-        setAlerts(order(list));
+        // The alert a PC notification links to is shown even if it was read.
+        setAlerts(order(list.filter((a) => shown(a) || a.id === initialAlertId)));
         setDevices(Object.fromEntries((res?.devices || []).map((d) => [d.id, d])));
         if (initialAlertId) {
           const linked = list.find((a) => a.id === initialAlertId);
@@ -90,7 +98,12 @@ export function AlertsModal({ onClose, initialAlertId = null }) {
       });
     } else if (msg.type === "alerts_read") {
       const ids = new Set(msg.ids || []);
-      setAlerts((prev) => prev && prev.map((a) => (msg.all || ids.has(a.id) ? { ...a, read_at: a.read_at || msg.read_at } : a)));
+      setAlerts((prev) => {
+        if (!prev) return prev;
+        const marked = prev.map((a) => (msg.all || ids.has(a.id) ? { ...a, read_at: a.read_at || msg.read_at } : a));
+        // "Mark all as read" on another page clears the stopped ones here too.
+        return msg.all ? marked.filter(shown) : marked;
+      });
     }
   }), []);
 
@@ -110,7 +123,8 @@ export function AlertsModal({ onClose, initialAlertId = null }) {
     try {
       await markAllAlertsRead();
       const now = new Date().toISOString();
-      setAlerts((prev) => prev && prev.map((a) => ({ ...a, read_at: a.read_at || now })));
+      // Read and stopped: off the list (still in Logs). Ongoing ones stay.
+      setAlerts((prev) => prev && prev.map((a) => ({ ...a, read_at: a.read_at || now })).filter(shown));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -235,7 +249,7 @@ export function AlertsModal({ onClose, initialAlertId = null }) {
         <>
           <div className="am-top">
             <p className="sub">
-              {`${happening} still happening · ${count - happening} stopped in the last 7 days`}
+              {`${happening} still happening · ${count - happening} stopped, not read yet`}
               {unread > 0 ? ` · ${unread} unread` : ""}
             </p>
             <button type="button" className="am-readall" onClick={readAll} disabled={!unread || readingAll}>
@@ -264,6 +278,12 @@ export function AlertsModal({ onClose, initialAlertId = null }) {
             })}
           </ul>
         </>
+      )}
+      {alerts && onOpenLogs && (
+        <p className="sub">
+          Alerts you&apos;ve read are kept in{" "}
+          <button type="button" className="am-readall" onClick={onOpenLogs}>Logs</button>.
+        </p>
       )}
     </Modal>
   );

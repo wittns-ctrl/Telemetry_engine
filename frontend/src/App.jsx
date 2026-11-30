@@ -279,6 +279,7 @@ function App() {
             <AlertsModal
               initialAlertId={linkedAlert}
               onClose={() => { setAlertsOpen(false); setLinkedAlert(null); }}
+              onOpenLogs={() => { setAlertsOpen(false); setLinkedAlert(null); goTo('activity'); }}
             />
           )}
 
