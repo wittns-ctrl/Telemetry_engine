@@ -137,11 +137,13 @@ func (r *Reporter) send(ctx context.Context, st state) state {
 }
 
 // How long a goodbye may take. At shutdown Windows waits for the service
-// (pre-shutdown, up to 40 s); before sleep it gives only about 2 seconds.
+// (pre-shutdown, up to 15 s), but a slow server must never hold up a
+// shutdown for long: after 10 s the note on disk covers it. Before sleep
+// Windows gives only about 2 seconds.
 func goodbyeLimit(reason string) time.Duration {
 	switch reason {
 	case "shutdown":
-		return 30 * time.Second
+		return 10 * time.Second
 	case "stop":
 		return 10 * time.Second
 	default:

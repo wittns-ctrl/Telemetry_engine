@@ -5,6 +5,20 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.7.1 — 2026-12-01
+
+### Changed
+- **Shutdowns are never held up long:** the goodbye to the server gives up
+  after 10 seconds (was 30) and Windows waits at most 15; the note on disk
+  covers a goodbye that didn't get through.
+- **Automatic roll-back:** an updated version must run for 5 minutes. If it
+  fails to start 3 times in a row, the agent goes back to the version it
+  replaced and never installs the failing one again (a newer fix still is).
+
+### Added (server)
+- **Nightly encrypted database backups** (GitHub Actions, kept 30 days) and a
+  restore script; see docs/backup-restore.md.
+
 ## Agent 1.7.0 — 2026-12-01 (deploy the API first)
 
 ### Added

@@ -35,8 +35,31 @@ func ReplaceInstalled(newExe string) error {
 	return nil
 }
 
-// CleanOld removes the program file an update replaced.
-func CleanOld() { _ = os.Remove(InstalledExe() + ".old") }
+// CleanOld removes the program file an update replaced (and one rolled back).
+func CleanOld() {
+	_ = os.Remove(InstalledExe() + ".old")
+	_ = os.Remove(InstalledExe() + ".bad")
+}
+
+// RollBack puts the program an update replaced back in place; the failing
+// one becomes lectio-agent.exe.bad (deleted later by CleanOld). The service
+// runs the restored program from its next start.
+func RollBack() error {
+	dst := InstalledExe()
+	old, bad := dst+".old", dst+".bad"
+	if _, err := os.Stat(old); err != nil {
+		return errors.New("no previous version to go back to")
+	}
+	_ = os.Remove(bad)
+	if err := os.Rename(dst, bad); err != nil {
+		return err
+	}
+	if err := os.Rename(old, dst); err != nil {
+		_ = os.Rename(bad, dst)
+		return err
+	}
+	return nil
+}
 
 // RunningInstalled reports whether this process is the installed service copy.
 func RunningInstalled() bool {

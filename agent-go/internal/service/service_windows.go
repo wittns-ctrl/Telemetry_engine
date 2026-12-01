@@ -144,8 +144,9 @@ func Install() error {
 	return setRecovery(s)
 }
 
-// preshutdownWait is how long Windows waits for the service at shutdown.
-const preshutdownWait = 40 * time.Second
+// preshutdownWait is how long Windows waits for the service at shutdown
+// (the goodbye itself gives up after 10 s).
+const preshutdownWait = 15 * time.Second
 
 func setPreshutdownWait(s *mgr.Service) error {
 	info := struct{ timeout uint32 }{uint32(preshutdownWait.Milliseconds())}

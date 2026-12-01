@@ -210,6 +210,10 @@ func (c *Checker) CheckOnce(ctx context.Context) (installed bool, err error) {
 		c.Log.Debug("agent is up to date", "version", c.Version, "latest", latest)
 		return false, nil
 	}
+	if Blocked(c.Dir, latest) {
+		c.Log.Debug("skipping a version that failed to run here before", "version", latest)
+		return false, nil
+	}
 	base := fmt.Sprintf("%s/releases/download/agent-v%s/", c.repo(), latest)
 
 	raw, err := c.get(ctx, base+SigAsset, maxSigBytes)
@@ -246,6 +250,7 @@ func (c *Checker) CheckOnce(ctx context.Context) (installed bool, err error) {
 		return false, fmt.Errorf("installing %s: %w", latest, err)
 	}
 	writeMarker(c.Dir, c.Version, latest) // the new version announces itself
+	startProbation(c.Dir, latest)         // and must prove it runs (Starting, Healthy)
 	return true, nil
 }
 

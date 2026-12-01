@@ -332,6 +332,19 @@ func agentRun(ctx context.Context, console bool) error {
 	if keepIdle(cfg, log) {
 		return nil // stays stopped (exit 0: no restart)
 	}
+	// A new version on probation that keeps failing to start: go back to the
+	// version it replaced, and never install this one again here.
+	updateDir := filepath.Join(dir, "update")
+	if service.RunningInstalled() && update.Starting(updateDir, version) {
+		if err := service.RollBack(); err != nil {
+			log.Error("version keeps failing but can't go back", "version", version, "error", err)
+		} else {
+			update.Block(updateDir, version)
+			log.Error("version failed to start repeatedly; went back to the previous one", "version", version)
+			return errRestartForUpdate // Windows restarts the service on the previous program
+		}
+	}
+
 	// Just updated: say so on the PC (the website hears it from the server
 	// when this version checks in). An automatic update leaves a note; any
 	// other way (older agents updating, or installing by hand) shows in the
@@ -398,7 +411,6 @@ func agentRun(ctx context.Context, console bool) error {
 			if !cfg.AutoUpdate || !service.RunningInstalled() {
 				return nil // turned off, or running in a window ("run"): update by hand
 			}
-			service.CleanOld() // the program an earlier update replaced
 			return &update.Checker{
 				Version: version, PublicKey: update.PublicKey, Dir: filepath.Join(dir, "update"),
 				Install: service.ReplaceInstalled, Log: log.With("component", "updates"),
@@ -431,6 +443,18 @@ func agentRun(ctx context.Context, console bool) error {
 				PCName: cfg.DeviceName, Log: log.With("component", "notifications")}
 		},
 	}
+	// Running HealthyAfter proves an updated version works: end its probation
+	// and delete the program it replaced.
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(update.HealthyAfter):
+			update.Healthy(updateDir)
+			if service.RunningInstalled() {
+				service.CleanOld()
+			}
+		}
+	}()
 	runErr := agent.Run(ctx)
 	select {
 	case <-removedCh:

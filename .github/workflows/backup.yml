@@ -1,0 +1,51 @@
+name: Database backup
+
+# Every night: an encrypted copy of the database (scripts/db_backup.py),
+# kept as a workflow artifact for 30 days. The repository is public, so the
+# file is encrypted with BACKUP_PASSPHRASE: without it the artifact is
+# unreadable. See docs/backup-restore.md.
+#
+# Needs three repository secrets: MONGODB_URI, MONGO_DB, BACKUP_PASSPHRASE.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"   # 02:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - run: pip install "pymongo==4.17.0" "cryptography==50.0.0"
+
+      - name: Back up
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGO_DB: ${{ secrets.MONGO_DB }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$MONGODB_URI" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Set the MONGODB_URI, MONGO_DB and BACKUP_PASSPHRASE repository secrets"; exit 1
+          fi
+          python scripts/db_backup.py backup --out backups
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: lectio-db-backup
+          path: backups/*.enc
+          retention-days: 30
+          if-no-files-found: error

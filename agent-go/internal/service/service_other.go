@@ -27,4 +27,5 @@ func Run(func(ctx context.Context) error) error { return errUnsupported }
 
 func ReplaceInstalled(string) error { return errUnsupported }
 func CleanOld()                     {}
+func RollBack() error               { return errUnsupported }
 func RunningInstalled() bool        { return false }
