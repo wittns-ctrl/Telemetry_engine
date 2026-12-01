@@ -31,12 +31,13 @@ import (
 const (
 	stateFile    = "incident.json"
 	aliveEvery   = time.Minute
-	goodbyeLimit = 3 * time.Second // Windows gives a stopping service only a few seconds
+	goodbyeFile  = "goodbye.json" // a goodbye that hasn't reached the server yet
 	firstLook    = 24 * time.Hour  // how far back to look the first time
 )
 
 type Server interface {
 	Goodbye(ctx context.Context, reason string) error
+	GoodbyeLate(ctx context.Context, reason string, at time.Time) error
 	ReportCrash(ctx context.Context, r models.CrashReport) (models.CrashReply, error)
 }
 
@@ -84,6 +85,7 @@ func Classify(e Event, lastAlive time.Time) models.CrashReport {
 }
 
 func (r *Reporter) Run(ctx context.Context) {
+	r.sendLateGoodbye(ctx)
 	st := r.load()
 	now := r.now()
 	since := st.LastChecked
@@ -105,6 +107,7 @@ func (r *Reporter) Run(ctx context.Context) {
 	r.save(st)
 
 	for {
+		r.sendLateGoodbye(ctx)
 		st = r.send(ctx, st)
 		st.LastAlive = r.now()
 		r.save(st)
@@ -133,12 +136,73 @@ func (r *Reporter) send(ctx context.Context, st state) state {
 	return st
 }
 
-// Goodbye tells the server the PC is going away normally (the service's power hook).
+// How long a goodbye may take. At shutdown Windows waits for the service
+// (pre-shutdown, up to 40 s); before sleep it gives only about 2 seconds.
+func goodbyeLimit(reason string) time.Duration {
+	switch reason {
+	case "shutdown":
+		return 30 * time.Second
+	case "stop":
+		return 10 * time.Second
+	default:
+		return 2 * time.Second
+	}
+}
+
+type goodbyeNote struct {
+	Reason string    `json:"reason"`
+	At     time.Time `json:"at"`
+}
+
+// Goodbye tells the server the PC is going away normally (the service's
+// power hook). It first writes a note on disk (instant): if the goodbye
+// doesn't get through in time, the note is sent when the PC is back and the
+// server clears the "went offline without warning" alert it raised.
 func (r *Reporter) Goodbye(reason string) {
-	ctx, cancel := context.WithTimeout(context.Background(), goodbyeLimit)
+	note := goodbyeNote{Reason: reason, At: r.now().UTC()}
+	if raw, err := json.Marshal(note); err == nil {
+		_ = config.WriteFileAtomic(filepath.Join(r.Dir, goodbyeFile), raw)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), goodbyeLimit(reason))
 	defer cancel()
-	if err := r.Client.Goodbye(ctx, reason); err != nil {
-		r.Log.Warn("couldn't say goodbye to the server", "reason", reason, "err", err)
+	b := retry.New(time.Second, 5*time.Second)
+	for {
+		err := r.Client.Goodbye(ctx, reason)
+		if err == nil {
+			_ = os.Remove(filepath.Join(r.Dir, goodbyeFile))
+			return
+		}
+		var se *api.StatusError
+		if errors.As(err, &se) && se.RefusesData() {
+			_ = os.Remove(filepath.Join(r.Dir, goodbyeFile))
+			return
+		}
+		if !retry.Sleep(ctx, b.Next()) {
+			r.Log.Warn("couldn't say goodbye to the server in time; will tell it when the PC is back", "reason", reason, "err", err)
+			return
+		}
+	}
+}
+
+// sendLateGoodbye sends a goodbye that didn't get through at the time.
+func (r *Reporter) sendLateGoodbye(ctx context.Context) {
+	path := filepath.Join(r.Dir, goodbyeFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var note goodbyeNote
+	if json.Unmarshal(raw, &note) != nil || note.At.IsZero() || note.Reason == "" {
+		_ = os.Remove(path)
+		return
+	}
+	err = r.Client.GoodbyeLate(ctx, note.Reason, note.At)
+	var se *api.StatusError
+	if err == nil || (errors.As(err, &se) && se.RefusesData()) {
+		_ = os.Remove(path)
+		if err == nil {
+			r.Log.Info("told the server the last outage was a normal one", "reason", note.Reason, "at", note.At)
+		}
 	}
 }
 

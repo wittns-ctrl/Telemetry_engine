@@ -28,11 +28,20 @@ router = APIRouter(tags=["Outages"])
 
 class Goodbye(BaseModel):
     reason: Literal["shutdown", "sleep", "stop"]
+    # Agents from 1.6.2: when the goodbye couldn't be sent at the time (no
+    # time or no connection while shutting down), it's sent once the PC is
+    # back, with when it really happened.
+    at: Optional[datetime] = Field(None, description="When the PC went away, for a goodbye sent late")
 
 
 @router.post("/agent/goodbye", status_code=status.HTTP_204_NO_CONTENT, summary="Agent: The PC Is Going Away Normally")
 async def goodbye(body: Goodbye, device: Device = Depends(get_ingest_device)):
     now = datetime.now(timezone.utc)
+    at = body.at if body.at is None or body.at.tzinfo else body.at.replace(tzinfo=timezone.utc)
+    if at is not None and timedelta(seconds=60) < now - at < timedelta(days=7):
+        # A late goodbye: the PC is already back. Clear the false alarm.
+        await offline_watch.late_goodbye(device, body.reason, at, now)
+        return
     await Device.get_pymongo_collection().update_one(
         {"_id": device.id},
         {"$set": {"goodbye_at": now, "goodbye_reason": body.reason}},

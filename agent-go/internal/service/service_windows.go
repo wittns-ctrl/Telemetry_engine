@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"unsafe"
+
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -142,7 +144,30 @@ func Install() error {
 	return setRecovery(s)
 }
 
+// preshutdownWait is how long Windows waits for the service at shutdown.
+const preshutdownWait = 40 * time.Second
+
+func setPreshutdownWait(s *mgr.Service) error {
+	info := struct{ timeout uint32 }{uint32(preshutdownWait.Milliseconds())}
+	return windows.ChangeServiceConfig2(s.Handle, windows.SERVICE_CONFIG_PRESHUTDOWN_INFO, (*byte)(unsafe.Pointer(&info)))
+}
+
+// setOwnPreshutdownWait sets the wait for an already installed service too
+// (one updated by itself never runs Install). Best effort.
+func setOwnPreshutdownWait() {
+	m, err := mgr.Connect()
+	if err != nil {
+		return
+	}
+	defer m.Disconnect()
+	if s, err := m.OpenService(Name); err == nil {
+		_ = setPreshutdownWait(s)
+		s.Close()
+	}
+}
+
 func setRecovery(s *mgr.Service) error {
+	_ = setPreshutdownWait(s)
 	actions := []mgr.RecoveryAction{
 		{Type: mgr.ServiceRestart, Delay: 10 * time.Second},
 		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
@@ -312,12 +337,24 @@ func Run(run func(ctx context.Context) error) error {
 // PBT_APMSUSPEND: the power event sent just before sleep or hibernation.
 const pbtAPMSuspend = 4
 
+// WTS_SESSION_LOGOFF: someone signed out of Windows (also during shutdown).
+const wtsSessionLogoff = 6
+
 type handler struct {
 	run func(ctx context.Context) error
 }
 
 func (h *handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
-	const accepts = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPowerEvent
+	// Pre-shutdown comes before the ordinary shutdown notice and Windows waits
+	// for it (up to preshutdownWait), so the goodbye has time to reach the
+	// server even on a slow connection: a normal shutdown then raises no alert.
+	// Session changes: signing out of Windows comes first in every shutdown,
+	// including Fast Startup, which only hibernates the services (with about
+	// 2 seconds' notice). The goodbye then goes early; if the PC stays on, the
+	// agent's next check-in cancels it.
+	const accepts = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPreShutdown | svc.AcceptPowerEvent |
+		svc.AcceptSessionChange
+	go setOwnPreshutdownWait()
 	status <- svc.Status{State: svc.StartPending}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -339,18 +376,22 @@ func (h *handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status 
 			switch req.Cmd {
 			case svc.Interrogate:
 				status <- req.CurrentStatus
+			case svc.SessionChange:
+				if req.EventType == wtsSessionLogoff {
+					go callPowerHook("shutdown") // doesn't hold up Windows
+				}
 			case svc.PowerEvent:
 				// The PC is going to sleep or hibernating (Fast Startup "shut
 				// down" too): say so while the network still works.
 				if req.EventType == pbtAPMSuspend {
 					callPowerHook("sleep")
 				}
-			case svc.Stop, svc.Shutdown:
-				status <- svc.Status{State: svc.StopPending, WaitHint: uint32(stopTimeout.Milliseconds())}
-				if req.Cmd == svc.Shutdown {
-					callPowerHook("shutdown")
-				} else {
+			case svc.Stop, svc.Shutdown, svc.PreShutdown:
+				status <- svc.Status{State: svc.StopPending, WaitHint: uint32(preshutdownWait.Milliseconds())}
+				if req.Cmd == svc.Stop {
 					callPowerHook("stop")
+				} else {
+					callPowerHook("shutdown")
 				}
 				cancel()
 				select {

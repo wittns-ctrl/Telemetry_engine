@@ -115,7 +115,9 @@ def describe(entry: AuditLog, pc_names: dict[str, str]) -> dict:
         msg = d.get("message", "")
         title = "Resolved: " + (msg.split(":")[0] if msg else d.get("rule", "problem")).lower()
         detail = " · ".join(p for p in (pc, {"recovered": "back to normal", "no_reading": "no longer reported",
-                                              "closed_by_user": "closed by you"}.get(d.get("reason"), "")) if p)
+                                              "closed_by_user": "closed by you",
+                                              "shutdown_normal": "it was shut down normally",
+                                              "sleep_normal": "it went to sleep normally"}.get(d.get("reason"), "")) if p)
     elif e in (E.FIX_REQUESTED, E.FIX_UNDO_REQUESTED):
         title = ("Undo asked: " if e == E.FIX_UNDO_REQUESTED else "Fix asked: ") + str(d.get("fix_title") or d.get("fix_id", ""))
         detail = pc

@@ -266,6 +266,7 @@ type FixResult struct {
 // raises no "went offline without warning" alert.
 type Goodbye struct {
 	Reason string `json:"reason"` // shutdown, sleep or stop
+	At     *time.Time `json:"at,omitempty"` // only for a goodbye sent late
 }
 
 // CrashReport is Windows' record that the last shutdown wasn't clean.

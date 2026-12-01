@@ -294,3 +294,62 @@ class TestAgentUpdatedNotice:
         assert len(sent) == 1
         assert sent[0]["version"] == "1.6.0" and sent[0]["previous"] == "1.5.2"
         assert sent[0]["device_name"] == keyed_device.device_name
+
+
+class TestLateGoodbye:
+    async def _silent_pc(self, keyed_device, minutes=20):
+        from app.services import offline_watch
+        now = datetime.now(timezone.utc)
+        last = now - timedelta(minutes=minutes)
+        await Device.get_pymongo_collection().update_one(
+            {"_id": keyed_device.id}, {"$set": {"last_seen": last, "agent_last_seen": last}})
+        with patch("app.services.offline_watch.email_service.send_offline_email", AsyncMock(return_value=False)):
+            opened = await offline_watch.notice_silent(now)
+        assert len(opened) == 1
+        return opened[0], last
+
+    async def test_late_shutdown_note_clears_the_false_alarm(self, async_client, keyed_device):
+        from app.models.incident import Incident
+        incident, last = await self._silent_pc(keyed_device)
+        r = await async_client.post("/api/v1/agent/goodbye", headers=AGENT,
+                                    json={"reason": "shutdown", "at": (last + timedelta(seconds=5)).isoformat()})
+        assert r.status_code == 204
+        alert = await AnomalyAlertDocument.get(incident.alert_id)
+        assert alert.is_active is False and alert.resolved_reason == "shutdown_normal" and alert.read_at
+        assert await Incident.get(incident.id) is None
+        closed = await AuditLog.find_one(AuditLog.event_type == AuditEventType.ALERT_CLOSED)
+        assert closed.details["reason"] == "shutdown_normal"
+
+    async def test_a_crash_windows_reported_is_not_cleared(self, async_client, keyed_device):
+        from app.models.incident import Incident
+        incident, last = await self._silent_pc(keyed_device)
+        incident.cause = "bluescreen"
+        await incident.save()
+        await async_client.post("/api/v1/agent/goodbye", headers=AGENT,
+                                json={"reason": "shutdown", "at": (last + timedelta(seconds=5)).isoformat()})
+        assert (await AnomalyAlertDocument.get(incident.alert_id)).is_active is True
+        assert await Incident.get(incident.id) is not None
+
+    async def test_a_note_for_another_time_changes_nothing(self, async_client, keyed_device):
+        incident, last = await self._silent_pc(keyed_device)
+        await async_client.post("/api/v1/agent/goodbye", headers=AGENT,
+                                json={"reason": "shutdown", "at": (last - timedelta(hours=3)).isoformat()})
+        assert (await AnomalyAlertDocument.get(incident.alert_id)).is_active is True
+
+    async def test_an_on_time_goodbye_still_works(self, async_client, keyed_device):
+        r = await async_client.post("/api/v1/agent/goodbye", headers=AGENT, json={"reason": "shutdown"})
+        assert r.status_code == 204
+        assert (await Device.get(keyed_device.id)).goodbye_reason == "shutdown"
+
+
+class TestShutdownGoodbyeHold:
+    async def test_check_ins_right_after_a_shutdown_goodbye_keep_it(self, async_client, keyed_device):
+        await async_client.post("/api/v1/agent/goodbye", headers=AGENT, json={"reason": "shutdown"})
+        await async_client.get("/api/v1/agent/fixes/next", headers=AGENT)  # one last check-in as Windows closes
+        assert (await Device.get(keyed_device.id)).goodbye_at is not None
+
+    async def test_a_pc_that_stays_on_shows_online(self, keyed_device):
+        now = datetime.now(timezone.utc)
+        d = Device.model_construct(last_seen=now, agent_last_seen=now, goodbye_at=now - timedelta(seconds=50),
+                                   goodbye_reason="shutdown", backlog=0)
+        assert status_of(d, now)[0] == "online"

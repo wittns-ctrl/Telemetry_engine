@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -53,14 +55,26 @@ func TestParse(t *testing.T) {
 }
 
 type fakeServer struct {
-	fail    int
-	reports []models.CrashReport
-	byes    []string
-	refuse  bool
+	fail     int
+	reports  []models.CrashReport
+	byes     []string
+	refuse   bool
+	byeDown  bool // goodbyes don't get through (slow or no connection)
+	lateByes []string
+	lateAt   []time.Time
 }
 
-func (f *fakeServer) Goodbye(_ context.Context, reason string) error {
+func (f *fakeServer) Goodbye(ctx context.Context, reason string) error {
+	if f.byeDown {
+		return context.DeadlineExceeded
+	}
 	f.byes = append(f.byes, reason)
+	return nil
+}
+
+func (f *fakeServer) GoodbyeLate(_ context.Context, reason string, at time.Time) error {
+	f.lateByes = append(f.lateByes, reason)
+	f.lateAt = append(f.lateAt, at)
 	return nil
 }
 
@@ -134,5 +148,42 @@ func TestGoodbye(t *testing.T) {
 	(&Reporter{Client: srv, Dir: t.TempDir(), Log: quiet}).Goodbye("shutdown")
 	if len(srv.byes) != 1 || srv.byes[0] != "shutdown" {
 		t.Fatal(srv.byes)
+	}
+}
+
+func TestAGoodbyeThatDidntGetThroughIsSentWhenThePCIsBack(t *testing.T) {
+	dir := t.TempDir()
+	srv := &fakeServer{byeDown: true}
+	at := time.Date(2026, 12, 1, 20, 5, 0, 0, time.UTC)
+	r := &Reporter{Client: srv, Dir: dir, Log: quiet, Now: func() time.Time { return at }}
+	r.Goodbye("sleep") // the server can't be reached in time
+	if len(srv.byes) != 0 {
+		t.Fatal("goodbye should have failed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, goodbyeFile)); err != nil {
+		t.Fatal("the goodbye note must stay on disk")
+	}
+
+	// The PC starts again and the server answers.
+	srv.byeDown = false
+	r.Now = func() time.Time { return at.Add(10 * time.Hour) }
+	r.sendLateGoodbye(context.Background())
+	if len(srv.lateByes) != 1 || srv.lateByes[0] != "sleep" || !srv.lateAt[0].Equal(at) {
+		t.Fatalf("late goodbye not sent with the real time: %v %v", srv.lateByes, srv.lateAt)
+	}
+	if _, err := os.Stat(filepath.Join(dir, goodbyeFile)); !os.IsNotExist(err) {
+		t.Fatal("the note must be removed once sent")
+	}
+}
+
+func TestAGoodbyeThatGetsThroughLeavesNoNote(t *testing.T) {
+	dir := t.TempDir()
+	srv := &fakeServer{}
+	(&Reporter{Client: srv, Dir: dir, Log: quiet}).Goodbye("shutdown")
+	if len(srv.byes) != 1 {
+		t.Fatal("goodbye not sent")
+	}
+	if _, err := os.Stat(filepath.Join(dir, goodbyeFile)); !os.IsNotExist(err) {
+		t.Fatal("no note should be left")
 	}
 }

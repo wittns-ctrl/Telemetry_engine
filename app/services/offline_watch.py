@@ -223,6 +223,43 @@ async def record_crash(device: Device, cause: str, at: datetime, bugcheck: Optio
     return incident
 
 
+# A late goodbye explains an outage that began up to this long after the
+# PC's last sign of life (it shut down right after its last reading).
+LATE_MATCH_BEFORE = timedelta(minutes=10)
+
+
+async def late_goodbye(device: Device, reason: str, at: datetime, now: Optional[datetime] = None) -> bool:
+    """
+    The agent couldn't reach the server while shutting down (or going to
+    sleep), so it says so once the PC is back: "I shut down normally at <at>".
+    That outage was no incident: its "went offline without warning" alert is
+    closed as a normal shutdown and marked read (so it leaves the alerts
+    window), and the incident record goes. Returns whether one was found.
+    """
+    now = now or datetime.now(timezone.utc)
+    at = _aware(at)
+    incident = await Incident.find(
+        Incident.device_id == device.id,
+        Incident.went_silent_at >= at - LATE_MATCH_BEFORE, Incident.went_silent_at <= at + GOODBYE_SLACK,
+    ).sort("-went_silent_at").first_or_none()
+    if incident is None or incident.cause in FROM_WINDOWS:
+        return False  # nothing raised, or Windows says it wasn't a clean shutdown
+    if incident.alert_id:
+        alert = await AnomalyAlertDocument.get(incident.alert_id)
+        if alert:
+            alert.is_active = False
+            alert.resolved_at = alert.resolved_at or now
+            alert.resolved_reason = "shutdown_normal" if reason != "sleep" else "sleep_normal"
+            alert.read_at = alert.read_at or now
+            await alert.save()
+            await activity.alert_closed(alert, alert.resolved_reason)
+    await incident.delete()
+    await Device.get_pymongo_collection().update_one(
+        {"_id": device.id, "offline_since": {"$ne": None}}, {"$set": {"offline_expected": True}})
+    logger.info("PC %s: outage at %s was a normal %s (goodbye arrived late)", device.id, at.isoformat(), reason)
+    return True
+
+
 async def tick(now: Optional[datetime] = None) -> None:
     now = now or datetime.now(timezone.utc)
     for step in (notice_silent, notice_back, settle_causes):

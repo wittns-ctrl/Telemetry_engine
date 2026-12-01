@@ -5,6 +5,22 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.6.2 — 2026-12-01 (deploy the API first)
+
+### Fixed
+- **Normal shutdowns raised "went offline without warning" alerts and
+  emails.** The agent had only 3 seconds to tell the server, and on a slow
+  connection the goodbye rarely arrived. Now:
+  - it asks Windows for the pre-shutdown notice and waits up to 30 seconds;
+  - it also says goodbye as Windows signs out, which comes first in every
+    shutdown, including Fast Startup (which gives services only ~2 seconds);
+  - it writes the goodbye to disk first; one that didn't get through is sent
+    when the PC is back, and the server closes that alert as "shut down
+    normally" and marks it read.
+- The server keeps a shutdown or sleep goodbye for 2 minutes, so a last
+  check-in as Windows closes doesn't cancel it; a PC that keeps reporting
+  for 30 seconds after one shows as online again.
+
 ## Agent 1.6.1 — 2026-12-01
 
 ### Added

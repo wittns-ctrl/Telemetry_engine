@@ -298,6 +298,12 @@ func (c *Client) Goodbye(ctx context.Context, reason string) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/agent/goodbye", nil, models.Goodbye{Reason: reason}, nil, "", http.StatusNoContent, nil)
 }
 
+// GoodbyeLate sends a goodbye that couldn't go at the time, with when it happened.
+func (c *Client) GoodbyeLate(ctx context.Context, reason string, at time.Time) error {
+	at = at.UTC()
+	return c.do(ctx, http.MethodPost, "/api/v1/agent/goodbye", nil, models.Goodbye{Reason: reason, At: &at}, nil, "", http.StatusNoContent, nil)
+}
+
 // ReportCrash sends Windows' record of an unexpected shutdown.
 func (c *Client) ReportCrash(ctx context.Context, r models.CrashReport) (models.CrashReply, error) {
 	var out models.CrashReply

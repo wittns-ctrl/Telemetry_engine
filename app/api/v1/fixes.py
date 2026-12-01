@@ -124,6 +124,10 @@ class AgentFix(BaseModel):
     undo_of: Optional[str] = None
 
 
+# A goodbye stands this long before check-ins cancel it (the PC stayed on).
+GOODBYE_HOLD = timedelta(minutes=2)
+
+
 class AgentSettings(BaseModel):
     """The owner's switches for this PC, current on every check-in, so a change
     on the website reaches the PC within seconds."""
@@ -442,13 +446,14 @@ async def agent_next(
     changes = {"agent_last_seen": device.agent_last_seen}
     if agent_version:
         changes["agent_version"] = agent_version
-    # The goodbye is over once the agent checks in again. The record as it was
-    # says whether the PC has just come back, for the website's status.
-    changes["goodbye_at"] = None
+    # The record as it was says whether the PC has just come back, for the
+    # website's status. A goodbye is only cancelled by check-ins after it has
+    # stood for GOODBYE_HOLD: the agent says goodbye as Windows starts to shut
+    # down (sign-out) and may still check in once or twice before it's gone.
     before = await Device.get_pymongo_collection().find_one_and_update(
         {"_id": device.id}, {"$set": changes},
         projection={"goodbye_at": 1, "last_seen": 1, "agent_last_seen": 1, "location_enabled": 1,
-                    "ai_scripts_enabled": 1, "agent_version": 1})
+                    "ai_scripts_enabled": 1, "agent_version": 1, "goodbye_reason": 1})
     # A new agent version (updated by itself or by hand). Compared with the
     # stored record as it was, not the cached device, so it's noticed once.
     previous = before.get("agent_version") if before else None
@@ -463,7 +468,14 @@ async def agent_next(
         device.agent_version = agent_version
     if before is not None:
         was = Device.model_construct(**{k: before.get(k) for k in ("goodbye_at", "last_seen", "agent_last_seen")})
-        if was.goodbye_at is not None or status_of(was, device.agent_last_seen)[0] != "online":
+        bye = was.goodbye_at if was.goodbye_at is None or was.goodbye_at.tzinfo else was.goodbye_at.replace(tzinfo=timezone.utc)
+        # "stop" (the agent was stopped and started again) ends at once.
+        hold = GOODBYE_HOLD if before.get("goodbye_reason") in ("shutdown", "sleep") else timedelta(0)
+        stale_bye = bye is not None and device.agent_last_seen - bye > hold
+        if stale_bye:
+            await Device.get_pymongo_collection().update_one(
+                {"_id": device.id, "goodbye_at": was.goodbye_at}, {"$set": {"goodbye_at": None}})
+        if stale_bye or (bye is None and status_of(was, device.agent_last_seen)[0] != "online"):
             await account_events.announce(device.user_id, {
                 "type": "device_status", "device_id": str(device.id), "status": "online", "since": None})
     owner = await load_user(str(device.user_id))  # cached; dropped when Settings change
