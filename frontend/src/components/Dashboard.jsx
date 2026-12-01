@@ -9,6 +9,7 @@ import {
 } from "../services/api";
 import { usePcState } from "./pcState";
 import { PausedBanner } from "./PausedBanner";
+import { PageSkeleton } from "./PageSkeleton";
 import { HealthSummary } from "./HealthSummary";
 import { SecurityCard } from "./SecurityCard";
 import { DailyReportCard } from "./DailyReportCard";
@@ -373,11 +374,14 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
     );
   }
 
+  if (data.status === "loading") {
+    return <PageSkeleton variant="home" text="Getting your PCs and their latest readings…" />;
+  }
+
   if (data.status !== "ready") {
     return (
       <div className="page">
         <Card className="pad f1 col">
-          {data.status === "loading" && <Empty title="Loading your readings…" />}
           {data.status === "error" && <Empty title="Couldn't load your readings">{data.error?.message}</Empty>}
           {data.status === "empty" && data.device && (
             <Empty title={`${data.device.device_name} is connected`}>

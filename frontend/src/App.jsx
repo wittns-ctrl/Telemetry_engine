@@ -47,6 +47,7 @@ import {
   restoreSession,
   AUTH_LOGOUT_EVENT,
 } from './services/api';
+import { AppSkeleton, PageSkeleton } from './components/PageSkeleton';
 
 // The alert a notification linked to, kept for this tab until it's shown, so
 // signing in first doesn't lose it. The address bar is tidied straight away.
@@ -208,7 +209,8 @@ function App() {
 
   const activeItem = ALL_PAGES.find((item) => item.id === activeNav) || MAIN_ITEMS[0];
 
-  if (!sessionChecked) return null;
+  // Checking the sign-in: the app's outline instead of a blank screen.
+  if (!sessionChecked) return <AppSkeleton />;
 
   // Show full-page auth routes
   return (
@@ -245,7 +247,7 @@ function App() {
             <ConnectionStrip />
             <UpdateNotice />
             <main className="page" aria-label={activeItem.label}>
-              <Suspense fallback={<div className="empty" role="status">Loading…</div>}>
+              <Suspense fallback={<PageSkeleton text="Opening the page…" />}>
                 {activeNav === 'dashboard' && <Dashboard onNavigate={goTo} tab={dashboardTab} onTabChange={setDashboardTab} />}
 
                 {activeNav === 'devices' && <DevicesView onOpenAlerts={() => setAlertsOpen(true)} onOpenAlert={openAlert} />}

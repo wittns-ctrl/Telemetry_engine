@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { CalendarCheck, Download, Flame, LogIn, Monitor, ShieldAlert, TriangleAlert, Wrench } from "lucide-react";
 import { downloadLogArchive, downloadLogs, fetchActivity, fetchDevices, fetchLogArchives, peek, peekActivity } from "../services/api";
 import { Card, Empty } from "./ui";
+import { LoadingStatus } from "./PageSkeleton";
 import { cx } from "./format";
 
 /**
@@ -123,7 +124,17 @@ export function ActivityView({ onOpenAlert }) {
           </div>
           {downloadError && <p className="note w" role="alert">{downloadError}</p>}
 
-          {state.status === "loading" && <p className="sub" role="status">Loading your logs…</p>}
+          {state.status === "loading" && (
+            <div className="sk-body">
+              {[70, 55, 62, 48].map((w, i) => (
+                <div key={i} className="sk-item" aria-hidden="true">
+                  <span className="sk sk-ico" />
+                  <span className="sk-col f1"><span className="sk" style={{ width: `${w}%`, height: 8 }} /><span className="sk" style={{ width: "35%", height: 6 }} /></span>
+                </div>
+              ))}
+              <LoadingStatus text="Getting your logs…" />
+            </div>
+          )}
           {state.status === "error" && <p className="note w" role="alert">{state.error}</p>}
           {state.status === "ready" && groups.length === 0 && (
             filtered

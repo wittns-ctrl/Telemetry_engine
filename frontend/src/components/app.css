@@ -630,6 +630,22 @@
   .log-arch li:first-child { border-top: 0; }
   .log-arch button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green); cursor: pointer; }
   .log-arch button:disabled { color: var(--ink-400); }
+  /* Loading (option D): grey shapes where the page's cards go, and a status line. */
+  .sk { display: block; border-radius: 6px; background: var(--ink-200); animation: live-pulse 1.4s ease-in-out infinite; }
+  .sk-on-dark { background: #2a2a2e; }
+  .sk-page { gap: calc(6 * var(--u)); }
+  .sk-body { display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
+  .sk-row { display: flex; gap: calc(6 * var(--u)); }
+  .sk-row > * { flex: 1; min-width: 0; }
+  .sk-col { display: flex; flex-direction: column; gap: calc(6 * var(--u)); min-width: 0; }
+  .sk-split > .sk-narrow { flex: 0 0 calc(120 * var(--u)); }
+  .sk-card { display: flex; flex-direction: column; gap: calc(5 * var(--u)); padding: calc(9 * var(--u)); }
+  .sk-item { display: flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(5 * var(--u)) 0; }
+  .sk-ico { flex: none; width: 26px; height: 26px; border-radius: 8px; }
+  .sk-rail { gap: calc(8 * var(--u)); background: var(--ink); }
+  .sk-status { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-2); color: var(--ink-600); }
+  .sk-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--green); animation: live-pulse 1.4s ease-in-out infinite; }
+  .sk-slow { display: block; margin-top: 2px; font-size: var(--fs-1); color: var(--ink-400); }
   /* First visit: the setup steps on Home, and "waiting for your PC". */
   .hs-welcome { font-size: var(--fs-5); font-weight: 600; }
   .wait-line { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-2); }
@@ -802,10 +818,13 @@
   .ld-frame * { transition: none !important; }
   .ld-frame .cf-back, .ld-frame .cf { animation: none; }
   .ld-frame .live-dot::before { animation: none; }
-  .ld-frame .net-off, .ld-frame .wait-dot { animation: none; }
+  .ld-frame .net-off, .ld-frame .wait-dot, .ld-frame .sk, .ld-frame .sk-dot { animation: none; }
 }
 @media (max-width: 860px) {
   .ld-frame .logs { grid-template-columns: minmax(0, 1fr); }
+  .ld-frame .sk-split { flex-direction: column; }
+  .ld-frame .sk-split > .sk-narrow { flex: none; }
+  .ld-frame .sk-rail { display: none; }
   .ld-frame .net-off, .ld-frame:has(.rail.is-slim) .net-off { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
   .ld-frame .net-off span { flex: 1; }
   .ld-frame .am-row { flex-wrap: wrap; }

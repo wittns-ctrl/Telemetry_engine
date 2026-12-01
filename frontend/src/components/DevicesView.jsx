@@ -19,6 +19,7 @@ import {
 import { onFeed } from "../services/feed";
 import { usePcState } from "./pcState";
 import { PausedBanner } from "./PausedBanner";
+import { PageSkeleton } from "./PageSkeleton";
 import { Card, Head, Chip, Ico, Empty, LineGraph, Tabs } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FixHistory } from "./fixes";
@@ -561,7 +562,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   const pc = usePcState(selected, snapshot?.timestamp || selected?.last_seen);
 
   if (loadingDevices && !devices.length) {
-    return <div className="page"><Card className="pad f1 col"><Empty title="Loading devices…" /></Card></div>;
+    return <PageSkeleton variant="devices" text="Getting your PCs…" />;
   }
 
   if (error) {

@@ -8,6 +8,7 @@ import { DiagnosisPanel } from "./DiagnosisPanel";
 import { FixOptions } from "./fixes";
 import { timeAgo } from "./format";
 import { Modal } from "./ui";
+import { LoadingStatus } from "./PageSkeleton";
 
 const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -238,7 +239,17 @@ export function AlertsModal({ onClose, onOpenLogs, initialAlertId = null }) {
       {linkedGone && (
         <p className="note" role="status">The alert from your PC&apos;s notification has already cleared, or was closed.</p>
       )}
-      {!error && !alerts && <p className="sub" role="status">Loading your alerts…</p>}
+      {!error && !alerts && (
+        <div className="sk-body">
+          {[68, 54, 60].map((w, i) => (
+            <div key={i} className="sk-item" aria-hidden="true">
+              <span className="sk sk-ico" />
+              <span className="sk-col f1"><span className="sk" style={{ width: `${w}%`, height: 8 }} /><span className="sk" style={{ width: "40%", height: 6 }} /></span>
+            </div>
+          ))}
+          <LoadingStatus text="Getting your alerts…" />
+        </div>
+      )}
       {alerts && happening === 0 && (
         <div className="am-calm">
           <ShieldCheck strokeWidth={1.9} aria-hidden="true" />
