@@ -66,6 +66,7 @@ def _to_response(device: Device) -> DeviceResponse:
         location_enabled=device.location_enabled,
         ai_scripts_enabled=device.ai_scripts_enabled,
         location=device.location,
+        place=device.place if device.location_enabled else None,
         is_active=device.is_active,
         created_at=device.created_at,
     )
@@ -212,6 +213,7 @@ async def update_device(
         device.location_enabled = body.location_enabled
         if not body.location_enabled:
             device.location = None  # switching off forgets where it was
+            device.place = None
     if "ai_scripts_enabled" in sent and body.ai_scripts_enabled is not None:
         device.ai_scripts_enabled = body.ai_scripts_enabled
     await device.save()

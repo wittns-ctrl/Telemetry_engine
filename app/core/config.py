@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     # and shown live, but only the first in each period of this many seconds
     # is saved (0 = save them all): one a minute keeps a PC at about 23 MB.
     TELEMETRY_STORE_EVERY_SECONDS: int = Field(default=60, ge=0)
+    # Name the place a PC is at, and well-known places near it, from its exact
+    # position (OpenStreetMap; app/services/place_lookup.py). Only PCs whose
+    # owner switched location on.
+    PLACE_LOOKUP_ENABLED: bool = True
 
     # Rate limiting
     RATE_LIMIT_ENABLED: bool = True

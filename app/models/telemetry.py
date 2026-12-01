@@ -225,6 +225,9 @@ class Device(Document):
     # "Solve with AI" scripts: off until the owner switches them on for this PC.
     ai_scripts_enabled: bool = Field(False, description="The owner lets Lectio AI's scripts run on this PC (each still asks on the PC)")
     location: Optional[DeviceLocation] = Field(None, description="The latest position, while location is on")
+    # The place at the exact position, in words, with nearby landmarks
+    # (app/services/place_lookup.py PlaceInfo). Cleared with the location.
+    place: Optional[dict] = Field(None, description="Place name, OpenStreetMap ID and nearby well-known places")
     # SHA-256 of the agent's device key. The plaintext key is shown once at registration.
     ingest_key_hash: Optional[str] = Field(None, description="Hash of the device ingest key")
     _loaded_key_hash: Optional[str] = PrivateAttr(default=None)

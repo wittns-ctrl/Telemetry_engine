@@ -46,6 +46,7 @@ class DeviceResponse(BaseModel):
     location_enabled: bool = Field(False, description="The owner lets this PC report its exact location")
     ai_scripts_enabled: bool = Field(False, description="The owner lets Lectio AI's scripts run on this PC")
     location: Optional[DeviceLocation] = Field(None, description="The latest position, while location is on")
+    place: Optional[dict] = Field(None, description="The place at the exact position: name, address, OpenStreetMap ID, nearby well-known places")
     is_active: bool = Field(True, description="Whether device is actively reporting")
     status: str = Field("never", description="online, agent_stopped, pc_off, asleep, offline or never (app/services/pc_status.py)")
     status_since: Optional[datetime] = Field(None, description="When the PC stopped reporting, unless online")

@@ -13,6 +13,7 @@ the offline DB-IP database instead (app/services/ip_location.py) and stored
 as an approximate position.
 """
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.v1.ingest import get_ingest_device
 from app.core.rate_limit import _addresses
-from app.services import ip_location
+from app.services import ip_location, place_lookup
 from app.models.location import LocationHistory
 from app.models.telemetry import Device, DeviceLocation
 
@@ -98,6 +99,10 @@ async def report(body: LocationReport, request: Request, device: Device = Depend
 
     await Device.get_pymongo_collection().update_one(
         {"_id": device.id, "location_enabled": True}, {"$set": {"location": location.model_dump()}})
+    # An exact position: name the place (in the background; OpenStreetMap is
+    # asked only when the PC moved or the stored name is old).
+    if location.status == "ok" and place_lookup.needs_lookup(device.place, location.latitude, location.longitude):
+        asyncio.create_task(place_lookup.refresh(device.id, location.latitude, location.longitude))
     if location.latitude is not None:
         await LocationHistory(
             device_id=device.id, user_id=device.user_id, latitude=location.latitude, longitude=location.longitude,

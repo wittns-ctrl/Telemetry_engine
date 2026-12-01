@@ -106,8 +106,11 @@ export function PrivacyPage() {
           Location on that machine (from nearby Wi-Fi networks, or GPS if it has one), with how accurate it is and when it
           was found. When Windows Location can&apos;t give a position, we estimate a rough one (usually the city) from the
           internet address the machine connects from, using a database kept on our own servers (DB-IP), so the address
-          is not sent to anyone else. It is off until you switch it on, only you can see it, and switching it off
-          deletes the position and its history.
+          is not sent to anyone else. To name the place at an exact position (its address and OpenStreetMap ID, and
+          well-known places near it), our server sends that position, without your name, email or anything else about
+          you, to OpenStreetMap&apos;s Nominatim and Overpass services; this happens only when the machine has moved more
+          than 100 m or the name is a month old. It is off until you switch it on, only you can see it, and switching it
+          off deletes the position, the place name and its history.
         </li>
       </ul>
       <h3>Security records</h3>

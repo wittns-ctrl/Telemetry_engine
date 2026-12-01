@@ -83,6 +83,53 @@ function tipElement() {
   return el;
 }
 
+const fmtDistance = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+
+/**
+ * Option B: the place in words beside the map, for the PC shown. An exact
+ * position gets its address, OpenStreetMap place ID (linked), accuracy and
+ * the well-known places nearest to it (app/services/place_lookup.py). An
+ * estimate from the internet address only names the town.
+ */
+function PlaceDetails({ place: p }) {
+  if (!p) return null;
+  const name = p.label || "This PC";
+  if (p.approximate) {
+    return (
+      <div className="mp-place">
+        <b>Where {name} is</b>
+        <span>Around {p.area || "an unknown town"}</span>
+        <span className="sub">Estimated from its internet address, so only the town is known.</span>
+      </div>
+    );
+  }
+  const d = p.place;
+  if (!p.lngLat || !d) return null;
+  return (
+    <div className="mp-place">
+      <b>Where {name} is</b>
+      <span>{d.address || d.name || "An unnamed place"}</span>
+      {d.osm_id && (
+        <span className="sub">
+          Place ID{" "}
+          <a href={`https://www.openstreetmap.org/${d.osm_id}`} target="_blank" rel="noreferrer"><code>{d.osm_id}</code></a>
+        </span>
+      )}
+      {p.accuracy ? <span className="sub">Accurate to about {Math.round(p.accuracy)} m</span> : null}
+      {d.landmarks?.length > 0 && (
+        <>
+          <b className="mp-near">Well-known places nearby</b>
+          <ul>
+            {d.landmarks.map((l) => (
+              <li key={l.osm_id}>{l.name} · {fmtDistance(l.distance_m)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DeviceMap({ places = [], emptyText, onOpen }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
@@ -281,6 +328,7 @@ export function DeviceMap({ places = [], emptyText, onOpen }) {
   return (
     <article className="card mapcard">
       <h3>Where your PCs are</h3>
+      {current && (current.place || current.approximate) ? <PlaceDetails place={current} /> : (
       <p>
         {ranked.some((p) => p.approximate)
           ? "Each PC's position (exact, or approximate from its internet address), coloured by the share of its readings that are within their limits."
@@ -288,6 +336,7 @@ export function DeviceMap({ places = [], emptyText, onOpen }) {
           ? "Each PC's exact position, coloured by the share of its readings that are within their limits."
           : "Countries shaded by the share of each PC's readings that are within their limits."}
       </p>
+      )}
 
       {ranked.length > 0 ? (
         <ul className="places">

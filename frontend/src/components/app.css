@@ -633,6 +633,13 @@
   .log-arch li:first-child { border-top: 0; }
   .log-arch button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green); cursor: pointer; }
   .log-arch button:disabled { color: var(--ink-400); }
+  /* The map's place in words (option B): address, place ID, nearby landmarks. */
+  .mp-place { display: flex; flex-direction: column; gap: 2px; width: calc(98 * var(--u)); margin-top: calc(3 * var(--u)); font-size: var(--fs-1); line-height: 1.45; overflow-wrap: anywhere; }
+  .mp-place b { font-weight: 600; }
+  .mp-place .mp-near { margin-top: calc(4 * var(--u)); }
+  .mp-place ul { margin: 0; padding: 0; list-style: none; }
+  .mp-place code { font-size: var(--fs-1); }
+  .mp-place a { color: var(--green-deep); }
   /* Loading (option D): grey shapes where the page's cards go, and a status line. */
   .sk { display: block; border-radius: 6px; background: var(--ink-200); animation: live-pulse 1.4s ease-in-out infinite; }
   .sk-on-dark { background: #2a2a2e; }
@@ -924,7 +931,7 @@
     .tb-tall, .alert-list { max-height: none; }
     .sim-bar > .f1 { flex-basis: 100%; }
     .pill { height: auto; min-height: calc(46 * var(--u)); padding-block: calc(6 * var(--u)); }
-    .mapcard > p, .places { width: auto; }
+    .mapcard > p, .places, .mp-place { width: auto; }
     .geo { position: static; height: calc(120 * var(--u)); margin-bottom: calc(6 * var(--u)); }
     .live-bar { border-radius: calc(12 * var(--u)); }
     .chart { min-height: calc(130 * var(--u)); }

@@ -476,6 +476,7 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
       key: device.id, label: device.device_name, country: device.country || spot.country || null,
       lngLat: [spot.longitude, spot.latitude], accuracy: spot.accuracy_m,
       approximate: spot.status === "approximate", area: spot.city || spot.country, health: healthOf(snapshot),
+      place: spot.status === "ok" ? device.place : null,
     }]
     : device.country ? [{ country: device.country, health: healthOf(snapshot) }] : [];
 
