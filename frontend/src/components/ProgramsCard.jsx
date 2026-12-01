@@ -1,0 +1,152 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ListTree } from "lucide-react";
+import { watchPrograms } from "../services/api";
+import { onFeed } from "../services/feed";
+
+/**
+ * "Top programs right now" (approved option B). Collapsed it shows the
+ * busiest few from the latest reading, with "Show all programs". Expanded,
+ * the same card lists every running program, live: the website asks the PC
+ * for its full list (renewed every 30 s while open) and the PC sends it every
+ * 5 seconds; nothing is stored. Search by name, sort by any column.
+ */
+const TOP = 6;
+const RENEW_MS = 30000;
+const NO_ANSWER_MS = 30000;
+
+const fmtMb = (mb) => (mb === null || mb === undefined ? "—" : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
+const fmtRate = (bytes) => (bytes === null || bytes === undefined ? "—" : `${(bytes / 1e6).toFixed(1)} MB/s`);
+
+const COLUMNS = [
+  { key: "name", label: "Name" },
+  { key: "cpu_percent", label: "CPU" },
+  { key: "memory_mb", label: "Memory" },
+  { key: "disk_bytes_per_s", label: "Disk" },
+];
+
+function Rows({ rows }) {
+  return rows.map((p) => (
+    <tr key={`${p.pid}-${p.name}`}>
+      <td className="cut" title={`${p.name} (PID ${p.pid})`}>{p.name}</td>
+      <td>{p.cpu_percent.toFixed(1)}%</td>
+      <td>{fmtMb(p.memory_mb)}</td>
+      <td>{fmtRate(p.disk_bytes_per_s)}</td>
+    </tr>
+  ));
+}
+
+export function ProgramsCard({ processes, device, paused }) {
+  const [expanded, setExpanded] = useState(false);
+  const [full, setFull] = useState(null); // { processes, at }
+  const [noAnswer, setNoAnswer] = useState(false);
+  const [error, setError] = useState(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState({ key: "cpu_percent", desc: true });
+  const deviceId = device?.id;
+
+  // While open: ask the PC for its full list, again every 30 s.
+  useEffect(() => {
+    if (!expanded || !deviceId) return undefined;
+    let cancelled = false;
+    const ask = () => watchPrograms(deviceId)
+      .then((r) => { if (!cancelled && r?.latest) setFull((prev) => prev || r.latest); })
+      .catch((err) => !cancelled && setError(err.message));
+    ask();
+    const renew = setInterval(ask, RENEW_MS);
+    const late = setTimeout(() => !cancelled && setNoAnswer(true), NO_ANSWER_MS);
+    return () => { cancelled = true; clearInterval(renew); clearTimeout(late); };
+  }, [expanded, deviceId]);
+
+  useEffect(() => onFeed((msg) => {
+    if (msg.type === "processes" && msg.device_id === deviceId) {
+      setFull({ processes: msg.processes || [], at: msg.at });
+      setNoAnswer(false);
+    }
+  }), [deviceId]);
+
+  const close = () => { setExpanded(false); setFull(null); setNoAnswer(false); setError(null); setQuery(""); };
+
+  const shown = useMemo(() => {
+    const list = full?.processes || [];
+    const words = query.trim().toLowerCase();
+    const found = words ? list.filter((p) => p.name.toLowerCase().includes(words)) : list;
+    const { key, desc } = sort;
+    return [...found].sort((a, b) => {
+      const x = a[key] ?? -1;
+      const y = b[key] ?? -1;
+      const order = key === "name" ? String(x).localeCompare(String(y)) : x - y;
+      return desc ? -order : order;
+    });
+  }, [full, query, sort]);
+
+  const top = processes || [];
+  const name = device?.device_name || "this PC";
+
+  if (!expanded) {
+    return (
+      <article className="card r2 dk proc-card">
+        <h3><ListTree strokeWidth={1.9} aria-hidden="true" /> Top programs right now</h3>
+        {top.length === 0 ? (
+          <p className="foot">This PC hasn&apos;t sent its process list yet. It arrives with the next reading from an up-to-date agent.</p>
+        ) : (
+          <table className="proc-table">
+            <thead>
+              <tr>{COLUMNS.map((c) => <th key={c.key} scope="col">{c.label}</th>)}</tr>
+            </thead>
+            <tbody><Rows rows={top.slice(0, TOP)} /></tbody>
+          </table>
+        )}
+        {deviceId && (
+          <button type="button" className="proc-more" onClick={() => setExpanded(true)}>Show all programs</button>
+        )}
+      </article>
+    );
+  }
+
+  const sortBy = (key) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" }));
+  return (
+    <article className="card r2 dk proc-card is-open">
+      <h3>
+        <ListTree strokeWidth={1.9} aria-hidden="true" />
+        All programs{full ? ` · ${full.processes.length}` : ""}
+        {full && !paused && <span className="proc-live">Live</span>}
+      </h3>
+      <input type="search" className="proc-search" placeholder="Search programs" aria-label="Search programs"
+        value={query} onChange={(e) => setQuery(e.target.value)} />
+
+      {error && <p className="foot" role="alert">{error}</p>}
+      {!full && !error && (
+        <p className="foot" role="status">
+          {paused
+            ? `${name} isn't reporting right now, so its programs can't be listed.`
+            : noAnswer
+              ? `No list from ${name} yet. Showing every program needs Lectio agent 1.7.0 or later; it updates itself within a few hours.`
+              : `Asking ${name} for every running program. This takes up to 10 seconds…`}
+        </p>
+      )}
+
+      {full && (
+        <div className="proc-scroll">
+          <table className="proc-table">
+            <thead>
+              <tr>
+                {COLUMNS.map((c) => (
+                  <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
+                    <button type="button" className="proc-sort" onClick={() => sortBy(c.key)}>
+                      {c.label}{sort.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <Rows rows={shown} />
+              {shown.length === 0 && <tr><td colSpan={4} className="proc-none">No program matches “{query}”.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button type="button" className="proc-more" onClick={close}>Show fewer programs</button>
+    </article>
+  );
+}

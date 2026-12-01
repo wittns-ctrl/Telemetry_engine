@@ -33,6 +33,7 @@ from app.api.v1 import incidents as incidents_router
 from app.api.v1 import ai_scripts as ai_scripts_router
 from app.api.v1 import agent_device as agent_device_router
 from app.api.v1 import home as home_router
+from app.api.v1 import processes as processes_router
 from app.services.offline_watch import offline_watch
 from app.services.log_archive import log_archiver
 from app.api.v1 import fixes as fixes_router
@@ -145,6 +146,7 @@ app.include_router(incidents_router.router, prefix="/api/v1")
 app.include_router(ai_scripts_router.router, prefix="/api/v1")
 app.include_router(agent_device_router.router, prefix="/api/v1")
 app.include_router(home_router.router, prefix="/api/v1")
+app.include_router(processes_router.router, prefix="/api/v1")
 
 # --- DIAGNOSTICS ROUTES ---
 app.include_router(diagnostics_router.router, prefix="/api/v1")

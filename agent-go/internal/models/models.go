@@ -210,6 +210,13 @@ type AgentSettings struct {
 	LocationEnabled  bool   `json:"location_enabled"`
 	AIScriptsEnabled bool   `json:"ai_scripts_enabled"`
 	FixLevel         string `json:"fix_level"`
+	// Someone opened "Show all programs" on the website.
+	FullProcesses bool `json:"full_processes"`
+}
+
+// FullProcessList is every running program, sent while someone is looking.
+type FullProcessList struct {
+	Processes []Process `json:"processes"`
 }
 
 // PCNotification is a critical alert to show on this PC. Only the words come

@@ -353,3 +353,34 @@ class TestShutdownGoodbyeHold:
         d = Device.model_construct(last_seen=now, agent_last_seen=now, goodbye_at=now - timedelta(seconds=50),
                                    goodbye_reason="shutdown", backlog=0)
         assert status_of(d, now)[0] == "online"
+
+
+class TestAllPrograms:
+    def _procs(self, n):
+        return [{"name": f"prog{i}.exe", "pid": 1000 + i, "cpu_percent": 0.1, "memory_mb": 10.0} for i in range(n)]
+
+    async def test_full_list_only_while_someone_is_looking(self, async_client, auth_headers, keyed_device):
+        # Nobody looking: the agent isn't asked, and a list sent anyway is dropped.
+        s = (await async_client.get("/api/v1/agent/fixes/next", headers=AGENT)).json()["settings"]
+        assert s["full_processes"] is False
+        with patch(ANNOUNCE, AsyncMock()) as announce:
+            await async_client.post("/api/v1/agent/processes", headers=AGENT, json={"processes": self._procs(3)})
+        assert not [c for c in announce.await_args_list if c.args[1]["type"] == "processes"]
+
+        # The owner opens "Show all programs".
+        r = await async_client.post(f"/api/v1/devices/{keyed_device.id}/processes/watch", headers=auth_headers)
+        assert r.status_code == 200 and r.json()["latest"] is None
+        s = (await async_client.get("/api/v1/agent/fixes/next", headers=AGENT)).json()["settings"]
+        assert s["full_processes"] is True
+        with patch(ANNOUNCE, AsyncMock()) as announce:
+            r = await async_client.post("/api/v1/agent/processes", headers=AGENT, json={"processes": self._procs(250)})
+        assert r.status_code == 204
+        sent = [c.args[1] for c in announce.await_args_list if c.args[1]["type"] == "processes"]
+        assert len(sent) == 1 and len(sent[0]["processes"]) == 250 and sent[0]["device_id"] == str(keyed_device.id)
+        # A page opened a moment later gets the last list straight away.
+        again = (await async_client.post(f"/api/v1/devices/{keyed_device.id}/processes/watch", headers=auth_headers)).json()
+        assert len(again["latest"]["processes"]) == 250
+
+    async def test_only_the_owner_can_ask(self, async_client, other_auth_headers, keyed_device):
+        r = await async_client.post(f"/api/v1/devices/{keyed_device.id}/processes/watch", headers=other_auth_headers)
+        assert r.status_code in (403, 404)

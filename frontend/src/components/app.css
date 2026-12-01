@@ -800,6 +800,18 @@
   .proc-table th { padding: 4px 6px; text-align: right; font-weight: 500; color: var(--ink-400); }
   .proc-table td { padding: 5px 6px; border-top: 1px solid var(--ink-800); text-align: right; font-variant-numeric: tabular-nums; }
   .proc-table th:first-child, .proc-table td:first-child { width: 42%; text-align: left; }
+  /* "Show all programs" (option B): the same card grows, searchable and sortable. */
+  .proc-more { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-2); font-weight: 600; color: var(--green); text-decoration: underline; cursor: pointer; }
+  .proc-more:hover { color: #fff; }
+  .proc-search { height: calc(15 * var(--u)); min-height: 30px; padding: 0 calc(5 * var(--u)); border: 1px solid var(--ink-600); border-radius: calc(4 * var(--u)); background: transparent; font: inherit; font-size: var(--fs-2); color: #fff; }
+  .proc-search::placeholder { color: var(--ink-400); }
+  .proc-scroll { max-height: calc(210 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-600) transparent; }
+  .proc-scroll thead th { position: sticky; top: 0; background: var(--ink); }
+  .proc-sort { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
+  .proc-sort:hover { color: #fff; }
+  .proc-live { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: var(--fs-1); font-weight: 600; color: var(--green); }
+  .proc-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .proc-none { text-align: left !important; color: var(--ink-400); }
 
   /* Alert pop-up: the confirmation card, wider, with the fix options inside. */
   .cf.ap { position: relative; width: min(100%, 440px); }

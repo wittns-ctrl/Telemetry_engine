@@ -599,6 +599,16 @@ export async function downloadLogArchive(day) {
   return saveDownload(`/api/v1/activity/archives/${encodeURIComponent(day)}`, `lectio-log-${day}.zip`, "Couldn't download that day");
 }
 
+/**
+ * Ask a PC for every running program for the next minute (repeat every 30 s
+ * while the list is open). The lists arrive over the account feed
+ * ("processes"); the reply carries the last one if it's only seconds old.
+ */
+export async function watchPrograms(deviceId) {
+  return apiJson(`/api/v1/devices/${encodeURIComponent(deviceId)}/processes/watch`, { method: "POST" },
+    "Couldn't ask the PC for its programs");
+}
+
 /** Alerts of the last 7 days, open and stopped, newest first. */
 export async function fetchRecentAlerts() {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();

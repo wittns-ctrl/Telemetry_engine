@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Flame, HeartPulse, ListTree, ShieldCheck } from "lucide-react";
+import { Check, Flame, HeartPulse, ShieldCheck } from "lucide-react";
 import {
   fetchHome,
   fetchTelemetryHistory,
@@ -10,6 +10,7 @@ import {
 import { usePcState } from "./pcState";
 import { PausedBanner } from "./PausedBanner";
 import { PageSkeleton } from "./PageSkeleton";
+import { ProgramsCard } from "./ProgramsCard";
 import { HealthSummary } from "./HealthSummary";
 import { SecurityCard } from "./SecurityCard";
 import { DailyReportCard } from "./DailyReportCard";
@@ -310,38 +311,8 @@ function ReadingDetail({ group, reading, data, period, setPeriod, onClose, onNav
 
 // ------------------------------------------------------- top processes
 
-const fmtMb = (mb) => (mb === null || mb === undefined ? "—" : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
-const fmtRate = (bytes) => (bytes === null || bytes === undefined ? "—" : `${(bytes / 1e6).toFixed(1)} MB/s`);
 
 /** Task Manager's Processes tab in the gauge and big-card slots. */
-function TopProcesses({ processes }) {
-  const rows = processes || [];
-  return (
-    <article className="card r2 dk proc-card">
-      <h3><ListTree strokeWidth={1.9} aria-hidden="true" /> Top programs right now</h3>
-      {rows.length === 0 ? (
-        <p className="foot">This PC hasn&apos;t sent its process list yet. It arrives with the next reading from an up-to-date agent.</p>
-      ) : (
-        <table className="proc-table">
-          <thead>
-            <tr><th scope="col">Name</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col">Disk</th></tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 6).map((p) => (
-              <tr key={`${p.pid}-${p.name}`}>
-                <td className="cut" title={`${p.name} (PID ${p.pid})`}>{p.name}</td>
-                <td>{p.cpu_percent.toFixed(1)}%</td>
-                <td>{fmtMb(p.memory_mb)}</td>
-                <td>{fmtRate(p.disk_bytes_per_s)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </article>
-  );
-}
-
 // -------------------------------------------------------------- the view
 
 export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
@@ -538,7 +509,7 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
       {group.layout.stats.length > 0 && <div className="g3">{group.layout.stats.map(statCard)}</div>}
 
       <div className={`gmid${big || group.layout.list ? "" : " two"}`}>
-        {group.layout.list === "processes" && <TopProcesses processes={snapshot.processes} />}
+        {group.layout.list === "processes" && <ProgramsCard processes={snapshot.processes} device={device} paused={pc.paused} />}
 
         {gauge && (
           <article className="card r2 gs">

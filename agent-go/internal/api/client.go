@@ -298,6 +298,11 @@ func (c *Client) Goodbye(ctx context.Context, reason string) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/agent/goodbye", nil, models.Goodbye{Reason: reason}, nil, "", http.StatusNoContent, nil)
 }
 
+// SendAllProcesses sends every running program (while the owner is looking).
+func (c *Client) SendAllProcesses(ctx context.Context, list []models.Process) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/agent/processes", nil, models.FullProcessList{Processes: list}, nil, "", http.StatusNoContent, nil)
+}
+
 // GoodbyeLate sends a goodbye that couldn't go at the time, with when it happened.
 func (c *Client) GoodbyeLate(ctx context.Context, reason string, at time.Time) error {
 	at = at.UTC()

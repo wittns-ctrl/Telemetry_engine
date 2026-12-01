@@ -44,6 +44,9 @@ type Agent struct {
 	Removed func()
 	// Updates installs newer signed versions by itself (package update); nil: off.
 	Updates func() FixRunner
+	// AllPrograms sends every running program while the owner has the full
+	// list open on the website; nil: off.
+	AllPrograms func(*api.Client) FixRunner
 
 	started time.Time
 }
@@ -150,6 +153,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.Incidents != nil {
 		start("incidents", a.Incidents(client).Run, ctx)
+	}
+	if a.AllPrograms != nil {
+		start("all-programs", a.AllPrograms(client).Run, ctx)
 	}
 	if a.Updates != nil {
 		if u := a.Updates(); u != nil {

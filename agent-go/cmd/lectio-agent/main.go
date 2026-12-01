@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -366,7 +367,9 @@ func agentRun(ctx context.Context, console bool) error {
 	locationWake := make(chan struct{}, 1)
 	lastLocation := -1
 	var settingsMu sync.Mutex
+	var allProgramsWanted atomic.Bool
 	onSettings := func(s models.AgentSettings) {
+		allProgramsWanted.Store(s.FullProcesses)
 		settingsMu.Lock()
 		defer settingsMu.Unlock()
 		now := 0
@@ -387,6 +390,10 @@ func agentRun(ctx context.Context, console bool) error {
 	var updatedOnce sync.Once
 	agent := &services.Agent{
 		Removed: func() { close(removedCh); stopForRemoval() },
+		AllPrograms: func(c *api.Client) services.FixRunner {
+			return &services.ProgramLister{Send: c.SendAllProcesses, Wanted: allProgramsWanted.Load,
+				Log: log.With("component", "all-programs")}
+		},
 		Updates: func() services.FixRunner {
 			if !cfg.AutoUpdate || !service.RunningInstalled() {
 				return nil // turned off, or running in a window ("run"): update by hand

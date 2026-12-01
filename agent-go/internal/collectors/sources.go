@@ -230,6 +230,20 @@ func (p *ProcessSource) Collect(ctx context.Context, s *models.Snapshot) error {
 	if p.Top <= 0 {
 		return nil
 	}
+	list, err := p.sample(ctx, false)
+	s.Processes = append(s.Processes, list...)
+	return err
+}
+
+// All lists every running program (for "Show all programs" on the website),
+// busiest first. Use its own ProcessSource: rates are measured between calls.
+func (p *ProcessSource) All(ctx context.Context) ([]models.Process, error) {
+	return p.sample(ctx, true)
+}
+
+// sample measures the programs since the last call: the busiest Top ones,
+// or with all every program, including idle ones.
+func (p *ProcessSource) sample(ctx context.Context, all bool) ([]models.Process, error) {
 	if p.cores == 0 {
 		if n, err := cpu.CountsWithContext(ctx, true); err == nil && n > 0 {
 			p.cores = n
@@ -239,7 +253,7 @@ func (p *ProcessSource) Collect(ctx context.Context, s *models.Snapshot) error {
 	}
 	procs, err := process.ProcessesWithContext(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	now := time.Now()
 	wall := now.Sub(p.at).Seconds()
@@ -265,14 +279,29 @@ func (p *ProcessSource) Collect(ctx context.Context, s *models.Snapshot) error {
 			continue // new process (or a reused pid): no rate yet
 		}
 		pct := (sample.cpu - prev.cpu) / (wall * float64(p.cores)) * 100
-		if pct > 0 {
-			busy = append(busy, usage{pr, pct})
+		if pct > 0 || all {
+			busy = append(busy, usage{pr, max(pct, 0)})
+		}
+	}
+	if all {
+		// New programs (no rate yet) are listed too, at 0 %.
+		for _, pr := range procs {
+			if pr.Pid == 0 || pr.Pid == 4 {
+				continue
+			}
+			if prev, ok := p.last[pr.Pid]; ok && prev.created == next[pr.Pid].created && wall > 0 {
+				continue // already listed above
+			}
+			if _, ok := next[pr.Pid]; ok {
+				busy = append(busy, usage{pr, 0})
+			}
 		}
 	}
 	sort.Slice(busy, func(i, j int) bool { return busy[i].pct > busy[j].pct })
-	if len(busy) > p.Top {
+	if !all && len(busy) > p.Top {
 		busy = busy[:p.Top]
 	}
+	var out []models.Process
 	for _, u := range busy {
 		name, err := u.proc.NameWithContext(ctx)
 		if err != nil || name == "" {
@@ -291,10 +320,10 @@ func (p *ProcessSource) Collect(ctx context.Context, s *models.Snapshot) error {
 			sample.ioBytes = total
 			next[u.proc.Pid] = sample
 		}
-		s.Processes = append(s.Processes, entry)
+		out = append(out, entry)
 	}
 	p.last, p.at = next, now
-	return nil
+	return out, nil
 }
 
 // ------------------------------------------------------------------ helpers

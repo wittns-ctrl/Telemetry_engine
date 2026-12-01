@@ -5,6 +5,16 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.7.0 — 2026-12-01 (deploy the API first)
+
+### Added
+- **Show all programs.** The "Top programs right now" card on Home has a
+  "Show all programs" link: the card grows to list every program running on
+  the PC, live, with search and sortable columns ("Show fewer programs" folds
+  it back). The PC sends its full list every 5 seconds only while someone has
+  it open, for at most a minute after the last request; it's shown live and
+  never stored. Only names and processor, memory and disk use are sent.
+
 ## Agent 1.6.2 — 2026-12-01 (deploy the API first)
 
 ### Fixed
