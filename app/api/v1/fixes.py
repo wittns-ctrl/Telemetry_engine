@@ -441,10 +441,6 @@ async def agent_next(
     device.agent_last_seen = datetime.now(timezone.utc)
     changes = {"agent_last_seen": device.agent_last_seen}
     if agent_version:
-        if device.agent_version and device.agent_version != agent_version:
-            await activity.record(device.user_id, AuditEventType.AGENT_UPDATED, device_id=str(device.id),
-                                  version=agent_version, previous=device.agent_version)
-        device.agent_version = agent_version
         changes["agent_version"] = agent_version
     # The goodbye is over once the agent checks in again. The record as it was
     # says whether the PC has just come back, for the website's status.
@@ -452,7 +448,19 @@ async def agent_next(
     before = await Device.get_pymongo_collection().find_one_and_update(
         {"_id": device.id}, {"$set": changes},
         projection={"goodbye_at": 1, "last_seen": 1, "agent_last_seen": 1, "location_enabled": 1,
-                    "ai_scripts_enabled": 1})
+                    "ai_scripts_enabled": 1, "agent_version": 1})
+    # A new agent version (updated by itself or by hand). Compared with the
+    # stored record as it was, not the cached device, so it's noticed once.
+    previous = before.get("agent_version") if before else None
+    if agent_version and previous and previous != agent_version:
+        await activity.record(device.user_id, AuditEventType.AGENT_UPDATED, device_id=str(device.id),
+                              version=agent_version, previous=previous)
+        # Every open page of the owner's account shows a notice.
+        await account_events.announce(device.user_id, {
+            "type": "agent_updated", "device_id": str(device.id), "device_name": device.device_name,
+            "version": agent_version, "previous": previous})
+    if agent_version:
+        device.agent_version = agent_version
     if before is not None:
         was = Device.model_construct(**{k: before.get(k) for k in ("goodbye_at", "last_seen", "agent_last_seen")})
         if was.goodbye_at is not None or status_of(was, device.agent_last_seen)[0] != "online":

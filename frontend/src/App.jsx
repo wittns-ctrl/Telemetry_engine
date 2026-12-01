@@ -29,6 +29,7 @@ import { AlertPopup } from './components/AlertPopup';
 import { AlertsModal } from './components/AlertsModal';
 import { onFeed } from './services/feed';
 import { ConnectionStrip } from './components/ConnectionStrip';
+import { UpdateNotice } from './components/UpdateNotice';
 import { LogOut, PenLine } from 'lucide-react';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
@@ -242,6 +243,7 @@ function App() {
             />
 
             <ConnectionStrip />
+            <UpdateNotice />
             <main className="page" aria-label={activeItem.label}>
               <Suspense fallback={<div className="empty" role="status">Loading…</div>}>
                 {activeNav === 'dashboard' && <Dashboard onNavigate={goTo} tab={dashboardTab} onTabChange={setDashboardTab} />}

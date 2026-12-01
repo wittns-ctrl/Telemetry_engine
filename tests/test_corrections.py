@@ -281,3 +281,16 @@ class TestHome:
 
     async def test_needs_sign_in(self, async_client):
         assert (await async_client.get("/api/v1/home")).status_code == 401
+
+
+class TestAgentUpdatedNotice:
+    async def test_new_version_is_announced_once(self, async_client, keyed_device):
+        with patch(ANNOUNCE, AsyncMock()) as announce:
+            await async_client.get("/api/v1/agent/fixes/next", headers=AGENT, params={"agent_version": "1.5.2"})
+            await async_client.get("/api/v1/agent/fixes/next", headers=AGENT, params={"agent_version": "1.5.2"})
+            await async_client.get("/api/v1/agent/fixes/next", headers=AGENT, params={"agent_version": "1.6.0"})
+            await async_client.get("/api/v1/agent/fixes/next", headers=AGENT, params={"agent_version": "1.6.0"})
+        sent = [c.args[1] for c in announce.await_args_list if c.args[1]["type"] == "agent_updated"]
+        assert len(sent) == 1
+        assert sent[0]["version"] == "1.6.0" and sent[0]["previous"] == "1.5.2"
+        assert sent[0]["device_name"] == keyed_device.device_name

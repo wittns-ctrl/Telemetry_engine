@@ -154,3 +154,23 @@ func TestRefusesWithoutASignature(t *testing.T) {
 		t.Fatalf("unsigned release accepted: ok=%v err=%v", ok, err)
 	}
 }
+
+func TestTheNewVersionHearsItWasUpdatedOnce(t *testing.T) {
+	pub, priv := keys(t)
+	gh := signedRelease(t, priv, "1.6.1", []byte("next agent"))
+	c, _ := checker(t, gh.server(t), pub, "1.6.0")
+	if ok, err := c.CheckOnce(context.Background()); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if _, ok := JustUpdated(c.Dir, "1.6.0"); ok {
+		t.Fatal("the old version must not announce the update")
+	}
+	writeMarker(c.Dir, "1.6.0", "1.6.1") // JustUpdated removes the record either way
+	from, ok := JustUpdated(c.Dir, "1.6.1")
+	if !ok || from != "1.6.0" {
+		t.Fatalf("from=%q ok=%v", from, ok)
+	}
+	if _, ok := JustUpdated(c.Dir, "1.6.1"); ok {
+		t.Fatal("announced twice")
+	}
+}

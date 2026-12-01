@@ -331,6 +331,33 @@ func agentRun(ctx context.Context, console bool) error {
 	if keepIdle(cfg, log) {
 		return nil // stays stopped (exit 0: no restart)
 	}
+	// Just updated: say so on the PC (the website hears it from the server
+	// when this version checks in). An automatic update leaves a note; any
+	// other way (older agents updating, or installing by hand) shows in the
+	// version the previous run wrote to status.json.
+	from, ok := update.JustUpdated(filepath.Join(dir, "update"), version)
+	if !ok {
+		if prev, err := services.ReadStatus(dir); err == nil && update.Newer(version, prev.Version) {
+			from, ok = prev.Version, true
+		}
+	}
+	if ok {
+		log.Info("running the updated agent", "from", from, "to", version)
+		if cfg.NotificationsEnabled {
+			go func() {
+				time.Sleep(15 * time.Second) // let the service settle first
+				note := notify.Note{
+					Title:  "Lectio was updated to " + version,
+					Body:   "Updated from " + from + ". It keeps watching " + cfg.DeviceName + " as before; nothing for you to do.",
+					PCName: cfg.DeviceName,
+					URL:    cfg.DashboardURL,
+				}
+				if err := notify.ShowOnPC(note); err != nil {
+					log.Debug("couldn't show the update notification", "error", err)
+				}
+			}()
+		}
+	}
 	// The owner removed this PC on the website: stop, then ask at the PC.
 	ctx, stopForRemoval := context.WithCancel(ctx)
 	defer stopForRemoval()

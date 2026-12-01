@@ -5,6 +5,18 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.6.1 — 2026-12-01
+
+### Added
+- **Update notifications.** After the agent updates (by itself or by hand), a
+  Windows notification on the PC says "Lectio was updated to 1.6.1", and every
+  open page of the owner's account shows a notice in the corner. The update
+  stays in Logs as before.
+
+### Fixed
+- An agent update was compared with a cached copy of the PC, so it could be
+  missed or logged several times; it's now recorded exactly once.
+
 ## Agent 1.6.0 — 2026-11-30
 
 ### Added

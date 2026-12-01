@@ -245,6 +245,7 @@ func (c *Checker) CheckOnce(ctx context.Context) (installed bool, err error) {
 		_ = os.Remove(path)
 		return false, fmt.Errorf("installing %s: %w", latest, err)
 	}
+	writeMarker(c.Dir, c.Version, latest) // the new version announces itself
 	return true, nil
 }
 
@@ -269,4 +270,36 @@ func (c *Checker) get(ctx context.Context, url string, limit int64) ([]byte, err
 		return nil, errors.New("file is larger than expected")
 	}
 	return data, nil
+}
+
+// ------------------------------------------------------------------ "you were updated"
+
+const markerFile = "updated.json"
+
+type marker struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// writeMarker records an installed update, so the new version can say so
+// once it runs (JustUpdated).
+func writeMarker(dir, from, to string) {
+	data, _ := json.Marshal(marker{From: from, To: to})
+	_ = os.WriteFile(filepath.Join(dir, markerFile), data, 0o600)
+}
+
+// JustUpdated reports, once, that this version was installed by an
+// automatic update (and from which version). The record is then removed.
+func JustUpdated(dir, current string) (from string, ok bool) {
+	path := filepath.Join(dir, markerFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", false
+	}
+	_ = os.Remove(path)
+	var m marker
+	if json.Unmarshal(data, &m) != nil || m.To != current {
+		return "", false // left over from an update that didn't take
+	}
+	return m.From, true
 }
