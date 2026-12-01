@@ -812,6 +812,7 @@
   .proc-live { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: var(--fs-1); font-weight: 600; color: var(--green); }
   .proc-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
   .proc-none { text-align: left !important; color: var(--ink-400); }
+  .proc-note { margin: 0; font-size: var(--fs-1); color: var(--ink-400); }
 
   /* Alert pop-up: the confirmation card, wider, with the fix options inside. */
   .cf.ap { position: relative; width: min(100%, 440px); }

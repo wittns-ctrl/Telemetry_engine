@@ -66,18 +66,29 @@ export function ProgramsCard({ processes, device, paused }) {
 
   const close = () => { setExpanded(false); setFull(null); setNoAnswer(false); setError(null); setQuery(""); };
 
+  // What we have right now: the full list once the PC sends it, until then
+  // the busiest programs from the latest reading.
+  const partial = !full;
   const shown = useMemo(() => {
-    const list = full?.processes || [];
+    const list = full?.processes || processes || [];
     const words = query.trim().toLowerCase();
     const found = words ? list.filter((p) => p.name.toLowerCase().includes(words)) : list;
     const { key, desc } = sort;
+    // Busiest first: by the chosen column, then whichever uses more processor,
+    // memory and disk.
+    const tie = ["cpu_percent", "memory_mb", "disk_bytes_per_s"].filter((k) => k !== key);
     return [...found].sort((a, b) => {
       const x = a[key] ?? -1;
       const y = b[key] ?? -1;
-      const order = key === "name" ? String(x).localeCompare(String(y)) : x - y;
-      return desc ? -order : order;
+      let order = key === "name" ? String(x).localeCompare(String(y)) : x - y;
+      if (desc) order = -order;
+      for (const k of tie) {
+        if (order !== 0) break;
+        order = (b[k] ?? -1) - (a[k] ?? -1);
+      }
+      return order;
     });
-  }, [full, query, sort]);
+  }, [full, processes, query, sort]);
 
   const top = processes || [];
   const name = device?.device_name || "this PC";
@@ -108,24 +119,27 @@ export function ProgramsCard({ processes, device, paused }) {
     <article className="card r2 dk proc-card is-open">
       <h3>
         <ListTree strokeWidth={1.9} aria-hidden="true" />
-        All programs{full ? ` · ${full.processes.length}` : ""}
+        {partial ? "Busiest programs" : `All programs · ${full.processes.length}`}
         {full && !paused && <span className="proc-live">Live</span>}
       </h3>
       <input type="search" className="proc-search" placeholder="Search programs" aria-label="Search programs"
         value={query} onChange={(e) => setQuery(e.target.value)} />
 
       {error && <p className="foot" role="alert">{error}</p>}
-      {!full && !error && (
-        <p className="foot" role="status">
+      {partial && !error && (
+        <p className="proc-note" role="status">
           {paused
-            ? `${name} isn't reporting right now, so its programs can't be listed.`
+            ? `${name} isn't reporting right now: these are the busiest programs from its last reading.`
             : noAnswer
-              ? `No list from ${name} yet. Showing every program needs Lectio agent 1.7.0 or later; it updates itself within a few hours.`
-              : `Asking ${name} for every running program. This takes up to 10 seconds…`}
+              ? `Showing the busiest programs from the latest reading. To list every program, ${name} needs Lectio agent 1.7.0 or later (it updates itself within a few hours of the release).`
+              : `Showing the busiest programs now; the full list from ${name} follows in a few seconds.`}
         </p>
       )}
 
-      {full && (
+      {shown.length === 0 && !query && (
+        <p className="foot">No programs reported yet. They arrive with the next reading.</p>
+      )}
+      {(shown.length > 0 || query) && (
         <div className="proc-scroll">
           <table className="proc-table">
             <thead>
