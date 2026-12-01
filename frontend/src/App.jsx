@@ -277,7 +277,7 @@ function App() {
           </div>
 
 
-          <AlertPopup onSeeAll={() => setAlertsOpen(true)} onFix={openAlert} />
+          <AlertPopup onSeeAll={() => setAlertsOpen(true)} onFix={openAlert} paused={alertsOpen} />
 
           {alertsOpen && (
             <AlertsModal

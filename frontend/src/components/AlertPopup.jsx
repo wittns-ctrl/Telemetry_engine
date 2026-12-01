@@ -32,8 +32,15 @@ function saveSeen(seen) {
  * Fed by the user's alert feed (/api/v1/ws/alert-feed). Each alert pops up
  * once per browser session; several at once queue up.
  */
-export function AlertPopup({ onSeeAll, onFix }) {
+export function AlertPopup({ onSeeAll, onFix, paused = false }) {
   const [queue, setQueue] = useState([]);
+  // While the alerts window is open, new alerts show there, so no pop-up
+  // should cover it: drop what's waiting and don't queue new ones.
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  useEffect(() => {
+    if (paused) { setQueue([]); setSent(false); }
+  }, [paused]);
   const [devices, setDevices] = useState({});
   const devicesRef = useRef(devices);
   devicesRef.current = devices;
@@ -73,6 +80,7 @@ export function AlertPopup({ onSeeAll, onFix }) {
         if (!fresh.length) return;
         fresh.forEach((a) => seen.current.add(a.id));
         saveSeen(seen.current);
+        if (pausedRef.current) return;
         const named = fresh.map((a) => ({ ...a, device_id: a.device_id || data.device_id, device_name: data.device_name }));
         setQueue((prev) => [...prev, ...named]);
         // A PC registered after the page loaded: fetch its details.
@@ -154,7 +162,7 @@ export function AlertPopup({ onSeeAll, onFix }) {
           <button type="button" className="cf-btn cf-cancel" onClick={dismiss}>{sent ? "Done" : "Not now"}</button>
           <button type="button" className="cf-btn cf-cancel ap-all" onClick={() => { setSent(false); setQueue([]); onSeeAll?.(); }}>See all alerts</button>
           {/* Every alert: its fixes, best first, with why it happened. */}
-          <button type="button" className="cf-btn cf-go ap-fix" onClick={() => { const id = alert.id; setSent(false); setQueue((prev) => prev.slice(1)); onFix?.(id); }}>
+          <button type="button" className="cf-btn cf-go ap-fix" onClick={() => { const id = alert.id; setSent(false); setQueue([]); onFix?.(id); }}>
             <Wrench strokeWidth={2} aria-hidden="true" /> Fix
           </button>
         </div>
