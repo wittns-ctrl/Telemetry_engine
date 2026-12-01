@@ -64,8 +64,11 @@
     height: 100vh;
     padding: calc(18 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u));
     overflow-y: auto;
+    /* Still scrolls on short screens, without a visible scrollbar. */
+    scrollbar-width: none;
     color: var(--ink-200);
   }
+  .rail::-webkit-scrollbar { display: none; }
   .brand { display: flex; align-items: center; gap: calc(6 * var(--u)); padding-left: calc(5 * var(--u)); font-size: calc(10.5 * var(--u)); font-weight: 700; letter-spacing: -0.01em; color: #fff; }
   /* The sidebar toggle: a plain round button, flat like the rest of the app. */
   .rail-toggle {
