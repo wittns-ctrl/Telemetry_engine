@@ -58,7 +58,23 @@ func scriptMatches(p map[string]any) bool {
 
 // aiScriptQuestion is what the person at the PC reads before allowing it.
 func aiScriptQuestion(p map[string]any) string {
-	return fmt.Sprintf("%s\n\nLectio AI wrote this script and the owner of this PC asked to run it here, "+
+	return fmt.Sprintf("%s%s\n\nLectio AI wrote this script and the owner of this PC asked to run it here, "+
 		"with full administrator rights:\n\n%s\n\nOnly click Yes if you trust what it does. Allow it now?",
-		p["summary"], p["script"])
+		aiScriptWarnings(p["script"].(string)), p["summary"], p["script"])
+}
+
+// aiScriptWarnings puts what can't be taken back first, above everything else.
+func aiScriptWarnings(script string) string {
+	r := scriptcheck.Check(script)
+	var w []string
+	if r.Closes != "" {
+		w = append(w, fmt.Sprintf("WARNING: this closes %s. Save your work in it first: anything unsaved in it will be lost.", r.Closes))
+	}
+	if r.EmptiesRecycleBin {
+		w = append(w, "WARNING: this empties the Recycle Bin. What's in it is deleted for good.")
+	}
+	if len(w) == 0 {
+		return ""
+	}
+	return strings.Join(w, "\n") + "\n\n"
 }

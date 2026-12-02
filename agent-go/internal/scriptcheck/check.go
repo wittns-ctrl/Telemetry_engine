@@ -32,6 +32,7 @@ type Rules struct {
 	Keywords          []string `json:"keywords"`
 	BlockedText       []string `json:"blocked_text"`
 	BlockedCharacters []string `json:"blocked_characters"`
+	ProtectedPrograms []string `json:"protected_programs"`
 	Examples          struct {
 		Allowed []string `json:"allowed"`
 		Refused []string `json:"refused"`
@@ -45,6 +46,11 @@ var (
 	strLit    = regexp.MustCompile(`'[^'\n]*'|"[^"\n]*"`)
 	splitter  = regexp.MustCompile(`[\n;|{}()=]`)
 	firstWord = regexp.MustCompile(`^[A-Za-z0-9_.\-]+`)
+	protected = map[string]bool{}
+	// Closing a program: one line on its own, one program by name, nothing piped in.
+	closeLine = regexp.MustCompile(`(?i)^\s*stop-process\s+-name\s+(?:'([a-z0-9_.\-]{1,60})'|"([a-z0-9_.\-]{1,60})"|([a-z0-9_.\-]{1,60}))` +
+		`(\s+-force)?(\s+-erroraction\s+silentlycontinue)?\s*$`)
+	emptyBin = regexp.MustCompile(`(?im)(^|[\s;|{}()])clear-recyclebins($|[\s;|{}()])`)
 )
 
 func init() {
@@ -57,6 +63,9 @@ func init() {
 	for _, k := range rules.Keywords {
 		keywords[k] = true
 	}
+	for _, p := range rules.ProtectedPrograms {
+		protected[p] = true
+	}
 }
 
 // Result says whether a script may run and, if so, whether it only reads.
@@ -64,6 +73,33 @@ type Result struct {
 	OK       bool
 	Reason   string // why not, in plain words
 	ReadOnly bool   // only looks at things; changes nothing
+	// Closes is the program the script closes (unsaved work in it is lost).
+	Closes string
+	// EmptiesRecycleBin: it deletes what's in the Recycle Bins for good.
+	EmptiesRecycleBin bool
+}
+
+// closes finds the one program a script closes, or why it's refused.
+func closes(lines []string) (string, string) {
+	name := ""
+	for _, line := range lines {
+		if !strings.Contains(strings.ToLower(line), "stop-process") {
+			continue
+		}
+		m := closeLine.FindStringSubmatch(line)
+		if m == nil {
+			return "", "it closes programs in a way Lectio can't check (use one line: Stop-Process -Name 'program')"
+		}
+		n := strings.TrimSuffix(strings.ToLower(m[1]+m[2]+m[3]), ".exe")
+		if protected[n] {
+			return "", fmt.Sprintf("it closes %q, a part of Windows Lectio never closes", n)
+		}
+		if name != "" && name != n {
+			return "", "it closes more than one program"
+		}
+		name = n
+	}
+	return name, ""
 }
 
 func refuse(format string, a ...any) Result {
@@ -91,6 +127,10 @@ func Check(script string) Result {
 		if !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			kept = append(kept, line)
 		}
+	}
+	closed, why := closes(kept)
+	if why != "" {
+		return refuse("%s", why)
 	}
 	code := strLit.ReplaceAllStringFunc(strings.Join(kept, "\n"), func(s string) string { return s[:1] + s[:1] })
 	bare := strings.NewReplacer("''", "", `""`, "").Replace(code)
@@ -141,7 +181,7 @@ func Check(script string) Result {
 			readOnly = false
 		}
 	}
-	return Result{OK: true, ReadOnly: readOnly}
+	return Result{OK: true, ReadOnly: readOnly, Closes: closed, EmptiesRecycleBin: emptyBin.MatchString(code)}
 }
 
 func hasAnyPrefix(s string, prefixes []string) bool {

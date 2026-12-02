@@ -152,3 +152,24 @@ async def test_other_people_cant_see_or_run_it(authenticated_client, other_auth_
 async def test_without_ai_configured(authenticated_client, pc, alert, monkeypatch):
     monkeypatch.setattr(ai_diagnostic_service, "client", None)
     assert (await authenticated_client.post(url(pc, alert))).status_code == 503
+
+
+async def test_closing_a_program_is_flagged_and_the_ai_sees_the_busiest_programs(authenticated_client, pc, alert, ai):
+    from datetime import datetime, timezone
+
+    from app.models.telemetry import ProcessMetrics, TelemetrySnapshotDocument
+    await TelemetrySnapshotDocument(
+        user_id=pc.user_id, device_id=pc.id, timestamp=datetime.now(timezone.utc), sensor_id="sensor-1",
+        processes=[ProcessMetrics(name="chrome.exe", pid=10, cpu_percent=4.0, memory_mb=5200),
+                   ProcessMetrics(name="Code.exe", pid=11, cpu_percent=1.0, memory_mb=900)]).insert()
+    ai[0].append(answer("Stop-Process -Name 'chrome' -Force\nWrite-Output 'Closed Chrome to free memory'"))
+    body = (await authenticated_client.post(url(pc, alert))).json()
+    assert body["closes"] == "chrome" and body["empties_recycle_bin"] is False
+    facts = json.loads(ai[1][0][1]["content"])
+    assert facts["busiest_programs"][0] == {"name": "chrome", "cpu_percent": 4.0, "memory_mb": 5200, "disk_mb_per_s": 0.0}
+
+
+async def test_cleanups_are_flagged(authenticated_client, pc, alert, ai):
+    ai[0].append(answer("Clear-OldTempFiles\nClear-RecycleBins"))
+    body = (await authenticated_client.post(url(pc, alert))).json()
+    assert body["empties_recycle_bin"] is True and body["closes"] is None

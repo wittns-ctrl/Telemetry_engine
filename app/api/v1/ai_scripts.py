@@ -45,6 +45,8 @@ class AiScriptOut(BaseModel):
     script: str
     lines: int
     risk: Literal["low", "changes"]
+    closes: Optional[str] = None           # the program it closes: unsaved work in it is lost
+    empties_recycle_bin: bool = False      # deletes what's in the Recycle Bins for good
     can_run: bool
     why_not: Optional[str] = None
 
@@ -61,6 +63,7 @@ def _show(s: AiScript, user: User, device: Device) -> AiScriptOut:
     why = _why_not(user, device)
     return AiScriptOut(id=str(s.id), alert_id=str(s.alert_id), summary=s.summary, steps=s.steps, script=s.script,
                        lines=s.script.count("\n") + 1, risk="low" if s.read_only else "changes",
+                       closes=s.closes, empties_recycle_bin=s.empties_recycle_bin,
                        can_run=why is None, why_not=why)
 
 

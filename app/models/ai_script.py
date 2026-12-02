@@ -19,6 +19,8 @@ class AiScript(Document):
     script: str = Field(..., max_length=3000)
     sha256: str = Field(..., min_length=64, max_length=64)
     read_only: bool = False
+    closes: Optional[str] = Field(None, max_length=64)  # the program it closes
+    empties_recycle_bin: bool = False
     fix_request_id: Optional[PydanticObjectId] = None  # set once Run sends it to the PC
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

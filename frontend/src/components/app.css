@@ -720,6 +720,7 @@
   .ais-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
   .ais-chip.low { background: #d3f0d6; color: #0f5a1f; box-shadow: inset 0 0 0 1px #8fd39a; }
   .ais-chip.mid { background: #ffe2b8; color: #7a3a00; box-shadow: inset 0 0 0 1px #f0a64a; }
+  .ais-chip.high { background: #ffd9dc; color: #8a1020; box-shadow: inset 0 0 0 1px #f08a94; }
   /* Outage story (design D) */
   .inc-head { gap: calc(6 * var(--u)); }
   .inc-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fde7ee; color: var(--rose-text); }

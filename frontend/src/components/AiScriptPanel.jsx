@@ -83,8 +83,17 @@ export function AiScriptPanel({ device, alert }) {
             <Play strokeWidth={2.2} aria-hidden="true" />
             {state.step === "sending" ? "Sending…" : `Run on ${device.device_name}`}
           </button>
-          <span className={s.risk === "low" ? "ais-chip low" : "ais-chip mid"}>{s.risk === "low" ? "Only looks, changes nothing" : "Changes settings"}</span>
+          {s.closes ? <span className="ais-chip high">Closes {s.closes}</span>
+            : s.empties_recycle_bin ? <span className="ais-chip high">Empties the Recycle Bin</span>
+            : <span className={s.risk === "low" ? "ais-chip low" : "ais-chip mid"}>{s.risk === "low" ? "Only looks, changes nothing" : "Changes settings"}</span>}
         </div>
+      )}
+      {state.step !== "sent" && (s.closes || s.empties_recycle_bin) && (
+        <p className="note w" role="note">
+          {s.closes && <>This closes <b>{s.closes}</b> on {device.device_name}: anything unsaved in it is lost. </>}
+          {s.empties_recycle_bin && <>This empties the Recycle Bin for good. </>}
+          The person at the PC is warned before they click Yes.
+        </p>
       )}
       {state.step !== "sent" && suggestOnly && (
         <div className="note col" role="note" style={{ gap: "calc(4 * var(--u))" }}>

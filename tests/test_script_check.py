@@ -37,3 +37,18 @@ def test_read_only():
 def test_limits():
     assert not check("Get-Date\n" * 31).ok
     assert not check("   ").ok
+
+
+def test_closing_one_program():
+    r = check("Stop-Process -Name 'Chrome.exe' -Force\nWrite-Output 'done'")
+    assert r.ok and r.closes == "chrome" and not r.read_only
+    assert check("Stop-Process -Name msedge").closes == "msedge"
+    assert "never closes" in check("Stop-Process -Name 'svchost'").reason
+    assert not check("Get-Process | Sort-Object WS | Select-Object -Last 1 | Stop-Process").ok
+    assert check("Get-Date").closes is None
+
+
+def test_cleanup_helpers():
+    r = check("Clear-OldTempFiles\nClear-RecycleBins")
+    assert r.ok and r.empties_recycle_bin and not r.read_only
+    assert not check("Clear-OldTempFiles").empties_recycle_bin

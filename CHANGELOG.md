@@ -5,6 +5,25 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.8.0 — 2026-12-02 (deploy the API first)
+
+### Changed
+- **AI scripts can now actually fix things** (before, the rules left them able
+  only to look):
+  - free disk space: `Clear-OldTempFiles` (temporary files older than a day,
+    for every user and Windows), `Clear-RecycleBins` (empties every Recycle
+    Bin) and Windows' own component cleanup;
+  - free memory or CPU: close **one** named program that's the cause
+    (`Stop-Process -Name 'chrome'`), never a part of Windows. The AI is given
+    the PC's busiest programs so it can name the right one.
+- **Warnings before anything that can't be undone:** the website shows a red
+  "Closes chrome" or "Empties the Recycle Bin" label, and the Allow box on the
+  PC starts with a WARNING line telling the person to save their work.
+- **A failed step no longer stops the whole script:** the rest still runs and
+  the result says which step didn't work.
+- An agent older than 1.8.0 refuses these new scripts ("This PC refused the
+  script"); it updates itself within 6 hours of the release.
+
 ## Agent 1.7.1 — 2026-12-01
 
 ### Changed

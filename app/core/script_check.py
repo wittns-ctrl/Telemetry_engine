@@ -16,6 +16,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 RULES_FILE = Path(__file__).with_name("script_rules.json")
 RULES = json.loads(RULES_FILE.read_text(encoding="utf-8"))
@@ -24,6 +25,12 @@ _KEYWORDS = set(RULES["keywords"])
 _STRING = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
 _SPLIT = re.compile(r"[\n;|{}()=]")
 _FIRST = re.compile(r"[A-Za-z0-9_.\-]+")
+_PROTECTED = set(RULES["protected_programs"])
+# Closing a program: one line on its own, one program by name, nothing piped in.
+_CLOSE = re.compile(
+    r"""^\s*stop-process\s+-name\s+(?:'([a-z0-9_.\-]{1,60})'|"([a-z0-9_.\-]{1,60})"|([a-z0-9_.\-]{1,60}))"""
+    r"""(\s+-force)?(\s+-erroraction\s+silentlycontinue)?\s*$""", re.IGNORECASE)
+_EMPTY_BIN = re.compile(r"(^|[\s;|{}()])clear-recyclebins($|[\s;|{}()])", re.IGNORECASE | re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -31,10 +38,30 @@ class Result:
     ok: bool
     reason: str = ""
     read_only: bool = False
+    closes: Optional[str] = None       # the program it closes (unsaved work in it is lost)
+    empties_recycle_bin: bool = False  # deletes what's in the Recycle Bins for good
 
 
 def _no(reason: str) -> Result:
     return Result(ok=False, reason=reason)
+
+
+def _closes(lines: list[str]) -> tuple[Optional[str], Optional[str]]:
+    """(program it closes, why it's refused)."""
+    closes = None
+    for line in lines:
+        if "stop-process" not in line.lower():
+            continue
+        m = _CLOSE.match(line)
+        if not m:
+            return None, "it closes programs in a way Lectio can't check (use one line: Stop-Process -Name 'program')"
+        name = (m.group(1) or m.group(2) or m.group(3)).lower().removesuffix(".exe")
+        if name in _PROTECTED:
+            return None, f'it closes "{name}", a part of Windows Lectio never closes'
+        if closes and closes != name:
+            return None, "it closes more than one program"
+        closes = name
+    return closes, None
 
 
 def check(script: str) -> Result:
@@ -48,7 +75,11 @@ def check(script: str) -> Result:
         if bad in low:
             return _no(f'it contains "{bad}", which Lectio doesn\'t allow')
 
-    kept = "\n".join(line for line in text.split("\n") if not line.strip().startswith("#"))
+    lines = [line for line in text.split("\n") if not line.strip().startswith("#")]
+    closes, why = _closes(lines)
+    if why:
+        return _no(why)
+    kept = "\n".join(lines)
     code = _STRING.sub(lambda m: m.group(0)[0] * 2, kept)
     if "'" in code.replace("''", "").replace('""', "") or '"' in code.replace("''", "").replace('""', ""):
         return _no("a quote is never closed")
@@ -85,4 +116,4 @@ def check(script: str) -> Result:
         cut = max(before.rfind(ch) for ch in "\n;|{}()")
         if "." in before[cut + 1:]:
             read_only = False
-    return Result(ok=True, read_only=read_only)
+    return Result(ok=True, read_only=read_only, closes=closes, empties_recycle_bin=bool(_EMPTY_BIN.search(code)))
