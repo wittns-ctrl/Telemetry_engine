@@ -2,7 +2,6 @@ import React from 'react';
 import { Bell, ChevronLeft, LogOut, Search, SlidersHorizontal, Wrench } from 'lucide-react';
 import { LectioMark } from '../components/LectioMark';
 import { MAIN_ITEMS, OTHER_ITEMS } from '../components/navItems';
-import { READING_COUNT } from '../components/readings';
 import { answersFor } from '../components/healthAnswers';
 import { PromoArt } from '../components/ui';
 import { SAMPLE_SNAPSHOT } from './previewData';
@@ -75,7 +74,6 @@ export function DashboardPreview() {
             <span className="pv-promo-title">Let Lectio diagnose<br />your PC</span>
             <span className="pv-tag a">AI Diagnosis</span>
             <span className="pv-tag b">Fixes</span>
-            <span className="pv-promo-foot">{READING_COUNT} readings watched</span>
           </div>
         </div>
       </div>
