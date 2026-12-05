@@ -240,12 +240,12 @@ html.lp-smooth { scroll-behavior: smooth; scroll-padding-top: 96px; }
 .lp-lead { max-width: 56ch; color: var(--fg-soft); font-size: clamp(15px, 1.25vw, 17px); line-height: 1.5; text-wrap: pretty; }
 .lp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 
-/* "Lectio · free PC health monitor for Windows" */
+/* "Signed agent · Only you see your data" */
 .lp-eyebrow {
   display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px 7px 10px; border-radius: 999px;
   background: var(--tile); font-size: 13.5px; font-weight: 600; color: var(--fg);
 }
-.lp-eyebrow-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(28, 122, 46, 0.22); }
+.lp-eyebrow-ico { flex: none; color: var(--green); }
 /* Free · Windows 10 & 11 · No credit card */
 .lp-facts {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: -4px 0 0; padding: 0; list-style: none;

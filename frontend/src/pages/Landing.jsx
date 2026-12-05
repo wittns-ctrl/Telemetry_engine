@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Cpu, Download,
-  HardDrive, House, LayoutGrid, MemoryStick, MonitorSmartphone, MoreHorizontal, Stethoscope,
+  HardDrive, House, LayoutGrid, MemoryStick, MonitorSmartphone, MoreHorizontal, ShieldCheck, Stethoscope,
   Thermometer, Workflow, Zap,
 } from 'lucide-react';
 import { SITE } from '../siteInfo';
@@ -605,7 +605,7 @@ export default function Landing() {
       {/* HERO */}
       <section className="lp-hero" id="home" data-section>
         <div className="lp-hero-copy">
-          <p className="lp-eyebrow"><span className="lp-eyebrow-dot" aria-hidden="true" />Lectio · free PC health monitor for Windows</p>
+          <p className="lp-eyebrow"><ShieldCheck className="lp-eyebrow-ico" size={16} strokeWidth={2.2} aria-hidden="true" />Signed agent · Only you see your data</p>
           <h1>Know the moment your PC <span className="lp-mark">runs too hot</span></h1>
           <p className="lp-lead">Lectio keeps an eye on your computer&apos;s temperatures, CPU and GPU load, memory and drives, and warns you as soon as something crosses a safe limit.</p>
           <div className="lp-actions">
