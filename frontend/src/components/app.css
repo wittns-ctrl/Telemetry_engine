@@ -511,15 +511,19 @@
   .dk .hd > .r, .dk .hd .sub { color: var(--ink-300); }
 
   /* ------------------------------------------------------ map card */
-  .mapcard { position: relative; display: flex; flex-direction: column; padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)); }
+  /* Text beside the map while the card is wide enough for both (text ~98u, map
+     at least 110u); on a narrower card the map wraps below the text, at
+     any screen size. */
+  .mapcard { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; column-gap: calc(4 * var(--u)); row-gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)); }
+  .mp-side { display: flex; flex-direction: column; flex: 1 1 calc(98 * var(--u)); min-width: 0; }
   .mapcard h3 { font-size: var(--fs-4); font-weight: 600; }
-  .mapcard > p { width: calc(98 * var(--u)); margin-top: calc(3 * var(--u)); font-size: var(--fs-1); line-height: 1.45; color: var(--ink-500); }
-  .places { display: grid; gap: calc(0.5 * var(--u)); width: calc(102 * var(--u)); margin: calc(4 * var(--u)) 0 calc(5 * var(--u)) calc(-3 * var(--u)); list-style: none; }
+  .mp-side > p { margin-top: calc(3 * var(--u)); font-size: var(--fs-1); line-height: 1.45; color: var(--ink-500); }
+  .places { display: grid; gap: calc(0.5 * var(--u)); margin: calc(4 * var(--u)) 0 calc(5 * var(--u)) calc(-3 * var(--u)); list-style: none; }
   .places button { display: flex; align-items: center; gap: calc(5 * var(--u)); width: 100%; padding: calc(1.2 * var(--u)) calc(3 * var(--u)); border-radius: calc(4 * var(--u)); font-size: var(--fs-2); font-weight: 500; text-align: left; }
   .places button:hover, .places button.on { background: var(--tile); }
   .places i { flex: none; width: calc(4 * var(--u)); height: calc(4 * var(--u)); border-radius: 50%; }
   .places em { margin-left: auto; font-style: normal; font-weight: 400; color: var(--ink-500); }
-  .geo { position: absolute; left: calc(114 * var(--u)); right: calc(6 * var(--u)); top: calc(8 * var(--u)); bottom: calc(8 * var(--u)); }
+  .geo { position: relative; flex: 999 1 calc(110 * var(--u)); min-height: calc(120 * var(--u)); margin: calc(-2 * var(--u)) calc(-6 * var(--u)) calc(-1 * var(--u)) 0; }
   .geo { overflow: hidden; border-radius: calc(6 * var(--u)); background: #fff; }
   .geo-map { position: absolute; inset: 0; }
   .geo-note { position: absolute; inset: 0; pointer-events: none; }
@@ -538,7 +542,7 @@
   .map-tip b { display: block; font-size: 12px; font-weight: 600; }
   .map-tip small { display: block; margin-top: 1px; font-size: 11px; color: var(--ink-300); }
   .map-tip em { font-style: normal; font-size: 13px; font-weight: 700; }
-  .mapcard > .row { margin-top: auto; }
+  .mp-side > .row { margin-top: auto; }
 
   /* ---------------------------------- analytics breakdown, live status */
   .stack { display: flex; height: calc(9 * var(--u)); overflow: hidden; border-radius: 999px; background: var(--ink-100); }
@@ -634,7 +638,7 @@
   .log-arch button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green); cursor: pointer; }
   .log-arch button:disabled { color: var(--ink-400); }
   /* The map's place in words (option B): address, place ID, nearby landmarks. */
-  .mp-place { display: flex; flex-direction: column; gap: 2px; width: calc(98 * var(--u)); margin-top: calc(3 * var(--u)); font-size: var(--fs-1); line-height: 1.45; overflow-wrap: anywhere; }
+  .mp-place { display: flex; flex-direction: column; gap: 2px; margin-top: calc(3 * var(--u)); font-size: var(--fs-1); line-height: 1.45; overflow-wrap: anywhere; }
   .mp-place b { font-weight: 600; }
   .mp-place .mp-near { margin-top: calc(4 * var(--u)); }
   .mp-place ul { margin: 0; padding: 0; list-style: none; }
@@ -932,8 +936,6 @@
     .tb-tall, .alert-list { max-height: none; }
     .sim-bar > .f1 { flex-basis: 100%; }
     .pill { height: auto; min-height: calc(46 * var(--u)); padding-block: calc(6 * var(--u)); }
-    .mapcard > p, .places, .mp-place { width: auto; }
-    .geo { position: static; height: calc(120 * var(--u)); margin-bottom: calc(6 * var(--u)); }
     .live-bar { border-radius: calc(12 * var(--u)); }
     .chart { min-height: calc(130 * var(--u)); }
   }

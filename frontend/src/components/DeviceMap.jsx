@@ -327,6 +327,8 @@ export function DeviceMap({ places = [], emptyText, onOpen }) {
 
   return (
     <article className="card mapcard">
+      {/* Text and map side by side when the card is wide enough; otherwise the map wraps below. */}
+      <div className="mp-side">
       <h3>Where your PCs are</h3>
       {current && (current.place || current.approximate) ? <PlaceDetails place={current} /> : (
       <p>
@@ -361,6 +363,11 @@ export function DeviceMap({ places = [], emptyText, onOpen }) {
         <p style={{ marginBottom: "calc(6 * var(--u))" }}>{emptyText}</p>
       )}
 
+      <div className="row ac">
+        <button type="button" className="vd" onClick={onOpen} aria-label="View details: devices">View details</button>
+      </div>
+      </div>
+
       <div className="geo">
         <div
           ref={boxRef}
@@ -383,10 +390,6 @@ export function DeviceMap({ places = [], emptyText, onOpen }) {
           <a className="geo-credit" href="https://db-ip.com" target="_blank" rel="noreferrer">Approximate position: IP geolocation by DB-IP</a>
         )}
         {!failed && !ready && <span className="empty geo-note">Loading map…</span>}
-      </div>
-
-      <div className="row ac">
-        <button type="button" className="vd" onClick={onOpen} aria-label="View details: devices">View details</button>
       </div>
     </article>
   );
