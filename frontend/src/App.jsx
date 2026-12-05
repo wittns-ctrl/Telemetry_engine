@@ -252,7 +252,7 @@ function App() {
 
                 {activeNav === 'devices' && <DevicesView onOpenAlerts={() => setAlertsOpen(true)} onOpenAlert={openAlert} />}
 
-                {activeNav === 'activity' && <ActivityView onOpenAlert={openAlert} />}
+                {activeNav === 'activity' && <ActivityView />}
 
                 {activeNav === 'metrics' && <MetricsStudioView onNavigate={goTo} />}
 

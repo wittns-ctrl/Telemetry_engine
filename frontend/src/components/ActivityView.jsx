@@ -39,7 +39,7 @@ function dayLabel(date) {
 const archiveLabel = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 const kb = (bytes) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
 
-export function ActivityView({ onOpenAlert }) {
+export function ActivityView() {
   const [kind, setKind] = useState("all");
   const [deviceId, setDeviceId] = useState("");
   const [search, setSearch] = useState("");
@@ -155,11 +155,6 @@ export function ActivityView({ onOpenAlert }) {
                         <b>{item.title}</b>
                         {item.detail && <span className="sub">{item.detail}</span>}
                       </span>
-                      {item.alert_id && (
-                        <button type="button" className="bk am-fix" onClick={() => onOpenAlert?.(item.alert_id)}>
-                          <Wrench strokeWidth={2} aria-hidden="true" /> Fix
-                        </button>
-                      )}
                       <span className="sub act-time">{item.time}</span>
                     </li>
                   );
