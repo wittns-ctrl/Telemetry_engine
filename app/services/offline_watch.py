@@ -4,10 +4,14 @@ The offline watch: notice a PC that stops without shutting down normally.
 Every minute:
   1. A PC with no sign of life (readings or agent check-ins) for
      OFFLINE_ALERT_MINUTES, that did NOT say goodbye first (shutdown, sleep,
-     agent stopped), gets a critical "went offline without warning" alert, an
-     incident record, and an email to its owner (design C).
-  2. A silent PC that reports again closes its alert, gets a "back online"
-     email if the first one went out, and its incident gets its end time.
+     agent stopped), gets a critical "went offline without warning" alert and
+     an incident record.
+  2. A silent PC that reports again closes its alert and its incident gets
+     its end time. A "back online" email goes out only if the "stopped
+     reporting" one did and the outage lasted BACK_ONLINE_EMAIL_AFTER_MINUTES.
+  2b. A PC still silent after OFFLINE_EMAIL_AFTER_MINUTES gets the "stopped
+     reporting" email, at most one per PC in OFFLINE_EMAIL_EVERY_HOURS. Short
+     drops (a bad connection) show on the website and never reach the inbox.
   3. A few minutes after it's back, an incident the agent didn't explain gets
      Lectio's best guess: readings from the silent stretch arrived later, so it
      lost its internet connection and kept running; otherwise it was off.
@@ -123,15 +127,7 @@ async def _open(device: Device, hb: datetime, now: datetime) -> Incident:
     await activity.alert_opened(alert)
     incident = Incident(user_id=device.user_id, device_id=device.id, went_silent_at=hb, alert_id=alert.id,
                         last_reading=await _last_reading(device))
-    user = await User.get(device.user_id)
-    if alert_notifier.may_email(user):
-        sent = await email_service.send_offline_email(
-            to_email=user.email, user_name=user.full_name, device_name=device.device_name,
-            silent_at=_when(hb), last_reading=incident.last_reading, dashboard_url=settings.FRONTEND_URL)
-        if sent:
-            incident.offline_email_sent = True
-            await alert.set({AnomalyAlertDocument.email_sent_at: now})
-    await incident.insert()
+    await incident.insert()  # the email waits: see email_silent
     await account_events.announce(device.user_id, {
         "type": "device_status", "device_id": str(device.id), "status": "offline", "since": hb.isoformat()})
     logger.warning("PC %s went offline without warning (silent since %s)", device.id, hb.isoformat())
@@ -162,7 +158,8 @@ async def notice_back(now: datetime) -> list[Incident]:
                 alert.is_active, alert.resolved_at, alert.resolved_reason = False, now, "recovered"
                 await alert.save()
                 await activity.alert_closed(alert, "recovered")
-        if incident.offline_email_sent:
+        long_enough = hb - _aware(incident.went_silent_at) >= timedelta(minutes=settings.BACK_ONLINE_EMAIL_AFTER_MINUTES)
+        if incident.offline_email_sent and long_enough:
             user = await User.get(device.user_id)
             if alert_notifier.may_email(user):
                 await email_service.send_back_online_email(
@@ -171,6 +168,47 @@ async def notice_back(now: datetime) -> list[Incident]:
                     dashboard_url=settings.FRONTEND_URL)
         closed.append(incident)
     return closed
+
+
+async def email_silent(now: datetime) -> list[Incident]:
+    """The "stopped reporting" email, for PCs that have stayed silent a while."""
+    waited = now - timedelta(minutes=settings.OFFLINE_EMAIL_AFTER_MINUTES)
+    quiet_since = now - timedelta(hours=settings.OFFLINE_EMAIL_EVERY_HOURS)
+    emailed = []
+    pending = await Incident.find(
+        Incident.back_at == None, Incident.offline_email_sent == False,  # noqa: E711,E712
+        Incident.alert_id != None,  # noqa: E711
+        Incident.went_silent_at <= waited, Incident.went_silent_at > now - timedelta(days=1),
+    ).to_list()
+    for incident in pending:
+        device = await Device.get(incident.device_id)
+        if device is None or device.offline_since is None or device.offline_expected:
+            continue  # it's back, or it turned out to be a normal shutdown
+        recent = await Incident.find(
+            Incident.device_id == incident.device_id, Incident.offline_email_at >= quiet_since).count()
+        if recent:
+            continue  # this PC's owner already heard in the last few hours
+        user = await User.get(incident.user_id)
+        if not alert_notifier.may_email(user):
+            continue
+        # Claimed first, so two API processes never send it twice.
+        claimed = await Incident.get_pymongo_collection().update_one(
+            {"_id": incident.id, "offline_email_sent": False},
+            {"$set": {"offline_email_sent": True, "offline_email_at": now}})
+        if claimed.modified_count != 1:
+            continue
+        sent = await email_service.send_offline_email(
+            to_email=user.email, user_name=user.full_name, device_name=device.device_name,
+            silent_at=_when(_aware(incident.went_silent_at)), last_reading=incident.last_reading,
+            dashboard_url=settings.FRONTEND_URL)
+        if not sent:
+            await Incident.get_pymongo_collection().update_one(
+                {"_id": incident.id}, {"$set": {"offline_email_sent": False, "offline_email_at": None}})
+            continue
+        await AnomalyAlertDocument.get_pymongo_collection().update_one(
+            {"_id": incident.alert_id}, {"$set": {"email_sent_at": now}})
+        emailed.append(incident)
+    return emailed
 
 
 async def settle_causes(now: datetime) -> list[Incident]:
@@ -262,7 +300,7 @@ async def late_goodbye(device: Device, reason: str, at: datetime, now: Optional[
 
 async def tick(now: Optional[datetime] = None) -> None:
     now = now or datetime.now(timezone.utc)
-    for step in (notice_silent, notice_back, settle_causes):
+    for step in (notice_silent, notice_back, email_silent, settle_causes):
         try:
             await step(now)
         except Exception:

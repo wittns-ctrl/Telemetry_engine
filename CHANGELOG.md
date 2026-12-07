@@ -5,6 +5,17 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Server — 2026-12-07
+
+### Changed
+- **Far fewer "stopped reporting" emails.** A PC on a bad connection sent two
+  emails for every short drop (16 in a day). Now the email waits until the PC
+  has been silent for 20 minutes (`OFFLINE_EMAIL_AFTER_MINUTES`), at most one
+  goes out per PC every 6 hours (`OFFLINE_EMAIL_EVERY_HOURS`), and "back
+  online" is sent only after an emailed outage of more than an hour
+  (`BACK_ONLINE_EMAIL_AFTER_MINUTES`). The website still shows the PC offline
+  after 5 minutes and logs every outage.
+
 ## Agent 1.8.0 — 2026-12-02 (deploy the API first)
 
 ### Changed

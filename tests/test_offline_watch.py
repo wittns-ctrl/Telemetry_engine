@@ -61,6 +61,11 @@ async def test_a_silent_pc_gets_one_alert_and_one_email(pc, mails):
     alerts = await AnomalyAlertDocument.find(AnomalyAlertDocument.rule_name == offline_watch.RULE).to_list()
     assert len(alerts) == 1 and alerts[0].is_active and alerts[0].severity.value == "CRITICAL"
     assert alerts[0].pc_notified_at is not None  # never shown on the PC that's gone
+    assert mails == []  # the alert is on the website at once; the email waits 20 minutes
+    await offline_watch.tick(NOW + timedelta(minutes=12))  # silent for 19 minutes
+    assert mails == []
+    await offline_watch.tick(NOW + timedelta(minutes=13))  # 20 minutes
+    await offline_watch.tick(NOW + timedelta(minutes=14))  # no second email
     assert [m[0] for m in mails] == ["offline"]
     assert mails[0][1]["last_reading"] == "the processor was 98% busy at 91 °C"
     incident = await Incident.find_one(Incident.device_id == pc.id)
@@ -82,17 +87,55 @@ async def test_a_pc_that_said_goodbye_raises_nothing(async_client, pc, mails):
     assert (await Device.get(pc.id)).offline_since is None
 
 
-async def test_coming_back_closes_the_alert_and_emails_again(pc, mails):
+async def test_a_short_drop_closes_the_alert_and_emails_nobody(pc, mails):
     await offline_watch.tick(NOW)
     await come_back(pc, NOW + timedelta(minutes=2))
     await offline_watch.tick(NOW + timedelta(minutes=3))
 
     alert = await AnomalyAlertDocument.find_one(AnomalyAlertDocument.rule_name == offline_watch.RULE)
     assert not alert.is_active and alert.resolved_reason == "recovered"
-    assert [m[0] for m in mails] == ["offline", "back"]
-    assert mails[1][1]["off_for"] == "9 minutes"
     incident = await Incident.find_one(Incident.device_id == pc.id)
     assert incident.back_at is not None and incident.cause is None
+    await come_back(pc, NOW + timedelta(minutes=29))       # still reporting
+    await offline_watch.tick(NOW + timedelta(minutes=30))  # long after: still nothing
+    assert mails == []
+
+
+async def test_back_online_is_emailed_only_after_a_long_outage(pc, mails):
+    await offline_watch.tick(NOW)
+    await offline_watch.tick(NOW + timedelta(minutes=13))  # "stopped reporting" goes out
+    await come_back(pc, NOW + timedelta(minutes=40))       # gone 47 minutes: no "back online"
+    await offline_watch.tick(NOW + timedelta(minutes=41))
+    assert [m[0] for m in mails] == ["offline"]
+
+
+async def test_back_online_after_more_than_an_hour(pc, mails):
+    await offline_watch.tick(NOW)
+    await offline_watch.tick(NOW + timedelta(minutes=13))
+    await come_back(pc, NOW + timedelta(minutes=70))  # gone 77 minutes
+    await offline_watch.tick(NOW + timedelta(minutes=71))
+    assert [m[0] for m in mails] == ["offline", "back"]
+    assert mails[1][1]["off_for"] == "1 h 17 min"
+
+
+async def test_one_stopped_reporting_email_per_pc_in_six_hours(pc, mails):
+    await offline_watch.tick(NOW)
+    await offline_watch.tick(NOW + timedelta(minutes=13))
+    assert [m[0] for m in mails] == ["offline"]
+    # back, then silent again two hours later for 25 minutes: no second email
+    await come_back(pc, NOW + timedelta(minutes=30))
+    await offline_watch.tick(NOW + timedelta(minutes=31))
+    await come_back(pc, NOW + timedelta(hours=2))
+    await offline_watch.tick(NOW + timedelta(hours=2, minutes=6))
+    await offline_watch.tick(NOW + timedelta(hours=2, minutes=25))
+    assert await Incident.find(Incident.device_id == pc.id).count() == 2
+    assert [m[0] for m in mails] == ["offline"]
+    # and again seven hours after the first email: this one is sent
+    await come_back(pc, NOW + timedelta(hours=7))
+    await offline_watch.tick(NOW + timedelta(hours=7, minutes=1))
+    await offline_watch.tick(NOW + timedelta(hours=7, minutes=6))
+    await offline_watch.tick(NOW + timedelta(hours=7, minutes=21))
+    assert [m[0] for m in mails] == ["offline", "offline"]
 
 
 async def test_readings_from_the_gap_mean_the_internet_dropped(pc, mails):

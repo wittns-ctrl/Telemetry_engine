@@ -42,6 +42,7 @@ class Incident(Document):
     alert_id: Optional[PydanticObjectId] = Field(None, description="The 'went offline' alert, if one was raised")
     last_reading: Optional[str] = Field(None, max_length=120, description="What the PC was doing just before")
     offline_email_sent: bool = False
+    offline_email_at: Optional[datetime] = Field(None, description="When the 'stopped reporting' email went out")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:

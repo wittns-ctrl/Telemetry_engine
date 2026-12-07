@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     ALERT_EMAIL_COOLDOWN_MINUTES: int = 30  # at most one email per device and rule in this time
     # A PC silent this long without saying goodbye raises a "went offline" alert and email (0 = off).
     OFFLINE_ALERT_MINUTES: int = 5
+    # The email waits longer than the alert, so a short drop (a bad connection)
+    # never reaches the inbox; one "stopped reporting" email per PC in
+    # OFFLINE_EMAIL_EVERY_HOURS; "back online" only after an outage this long.
+    OFFLINE_EMAIL_AFTER_MINUTES: int = 20
+    OFFLINE_EMAIL_EVERY_HOURS: int = 6
+    BACK_ONLINE_EMAIL_AFTER_MINUTES: int = 60
 
     # Every raw reading is kept this long, then deleted by MongoDB (TTL index on
     # telemetry_snapshots.timestamp). Longer graphs read the hourly and daily
