@@ -95,6 +95,11 @@ export function PrivacyPage() {
           Hardware readings sent by the agent or the API, such as temperatures, CPU, GPU and memory use, network
           throughput, power, fan speed, voltages, disk health and hardware error counts, each with the time it was taken.
         </li>
+        <li>The names of the busiest programs on the machine, with how much processor, memory and disk each one uses.</li>
+        <li>
+          Programs that use a Windows program&apos;s name but run from an unusual folder, with their location on the
+          machine, because that can be a sign of malware.
+        </li>
         <li>Alerts raised when a reading crosses a limit, and any diagnostic reports generated for them.</li>
         <li>
           The machine&apos;s antivirus status from Microsoft Defender (or the antivirus in its place): whether protection
@@ -129,7 +134,8 @@ export function PrivacyPage() {
       <ul>
         <li>To run the service: store your readings, show your dashboard, and raise alerts.</li>
         <li>To send account emails, such as verifying your address and resetting your password.</li>
-        <li>To generate AI diagnostic reports for alerts (see below).</li>
+        <li>To email you when a machine raises an alert, stops reporting or comes back online. You can turn alert emails off in Settings.</li>
+        <li>To generate AI diagnostic reports, fix advice, scripts and daily health checks (see below).</li>
         <li>To keep the service secure, limit abuse and fix problems.</li>
       </ul>
       <p>
@@ -139,14 +145,16 @@ export function PrivacyPage() {
 
       <h2>Who we share it with</h2>
       <ul>
-        <li><b>Hosting:</b> your account and readings are stored with <Fill value={LEGAL.hosting} label="hosting provider and region" />.</li>
-        <li><b>Email delivery:</b> account emails are sent through <Fill value={LEGAL.emailProvider} label="email provider" />, which receives your email address and the message.</li>
+        <li><b>Hosting:</b> your account and readings are stored with <Fill value={LEGAL.hosting} label="hosting provider and region" />. Our servers run on Render, our website on Vercel, and short-lived data such as sign-in limits is held by Upstash.</li>
+        <li><b>Email delivery:</b> account and alert emails are sent through <Fill value={LEGAL.emailProvider} label="email provider" />, which receives your email address and the message.</li>
         <li><b>Google:</b> only if you choose to sign in with Google.</li>
         <li>
           <b>Google (Gemini API):</b> when a diagnostic report or fix advice is generated for an alert, we send Google the
           alert details, a summary of that machine&apos;s readings from the five minutes around it, and the device&apos;s
-          internal ID. We do not send your name or email address. If Gemini is unavailable, the report is generated on our
-          own servers instead.
+          internal ID. When you ask Lectio AI for a script, we also send the machine&apos;s Windows version and the names of
+          its busiest programs. For the daily health check, we send the day&apos;s findings and the machine&apos;s name. We do
+          not send your account name or email address, but a machine&apos;s name can contain your name if you called it that.
+          If Gemini is unavailable, reports are generated on our own servers instead.
         </li>
       </ul>
       <p>We may also disclose data if the law requires it.</p>
@@ -159,8 +167,12 @@ export function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Your account details, machines, readings and alerts are kept while your account is open.</li>
-        <li>Security records are kept for <Fill value={LEGAL.logRetention} label="retention period" />.</li>
+        <li>Your account details, machines and alerts are kept while your account is open.</li>
+        <li>Detailed readings are kept for 7 days. Hourly summaries are kept for 90 days and daily summaries for 2 years.</li>
+        <li>
+          Security records are kept for <Fill value={LEGAL.logRetention} label="retention period" />. A compressed copy of
+          your activity log, with IP addresses shortened, is then kept for 90 days so you can download it.
+        </li>
         <li>A machine&apos;s location history is kept for 30 days, then deleted automatically.</li>
         <li>Daily health check reports, records of unexpected shutdowns and scripts written by Lectio AI are kept for 30 days, then deleted automatically.</li>
         <li>
