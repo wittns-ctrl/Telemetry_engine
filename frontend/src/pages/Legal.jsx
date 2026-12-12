@@ -145,7 +145,7 @@ export function PrivacyPage() {
 
       <h2>Who we share it with</h2>
       <ul>
-        <li><b>Hosting:</b> your account and readings are stored with <Fill value={LEGAL.hosting} label="hosting provider and region" />. Our servers run on Render, our website on Vercel, and short-lived data such as sign-in limits is held by Upstash.</li>
+        <li><b>Hosting:</b> your account and readings are stored with <Fill value={LEGAL.hosting} label="hosting provider and region" />. Our servers run on Render and our website on Vercel.</li>
         <li><b>Email delivery:</b> account and alert emails are sent through <Fill value={LEGAL.emailProvider} label="email provider" />, which receives your email address and the message.</li>
         <li><b>Google:</b> only if you choose to sign in with Google.</li>
         <li>

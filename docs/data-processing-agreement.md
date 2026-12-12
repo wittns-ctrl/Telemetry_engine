@@ -39,7 +39,6 @@ Data subjects: the Controller's users and the people who use the monitored PCs.
 | Render | API hosting | [REGION] |
 | Vercel | website hosting | global edge |
 | MongoDB Atlas | database | [REGION] |
-| Upstash | cache and rate limits | [REGION] |
 | SendLiberty (Gmail sender) | email | [REGION] |
 | Google (Gemini API) | AI explanations and scripts (alert facts only, no names or emails) | [REGION] |
 
