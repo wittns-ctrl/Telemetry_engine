@@ -1,7 +1,7 @@
 # Product specification
 
 **Product:** Lectio — free PC health, security and location monitoring for Windows
-**Status:** live (MVP), November 2026
+**Status:** live (MVP), release 1.3, 28 November 2026 · detailed requirements: [requirements.md](requirements.md)
 **Site:** https://getlectio.vercel.app
 
 ## 1. Problem
@@ -42,15 +42,19 @@ technical, live on each PC separately, and only help if someone is looking.
 | F2 | Download a Windows agent, link a PC by signing in, run as a service from startup | Done |
 | F3 | Collect readings every 5 s; buffer up to 7 days offline | Done |
 | F4 | Show each PC's health: 5-question summary, details per component, history, live charts | Done |
-| F5 | Raise alerts from sourced thresholds (58 rules), with duration and clear-down | Done |
+| F5 | Raise alerts from sourced thresholds (55 rules), with duration and clear-down | Done |
 | F6 | Tell the owner: dashboard pop-up and bell, email, Windows notification on the PC (critical) | Done |
 | F7 | Explain each alert (AI with rule-based fallback) | Done |
 | F8 | Offer fixes; run them on the PC with the owner's approval; undo where possible | Done |
 | F9 | Detect malware and weak protection via Microsoft Defender; scan, update, remove from the dashboard | Done |
 | F10 | Show each PC on a map: exact (Windows Location) or approximate (internet address), opt-in, owner-only | Done |
-| F11 | Watch for new programs set to start with Windows | Planned |
-| F12 | Laptop battery wear and charger state | Planned |
-| F13 | Several people sharing one account's PCs (family/office) | Planned |
+| F11 | Activity log of the last 7 days | Done |
+| F12 | Fix button on every alert; Solve with AI scripts (reviewed, opt-in per PC) | Done |
+| F13 | Daily check report at 8 pm with score and to-do | Done |
+| F14 | Offline alert and email; unexpected-shutdown story | Done |
+| F15 | Watch for new programs set to start with Windows | Planned |
+| F16 | Laptop battery wear and charger state | Planned |
+| F17 | Several people sharing one account's PCs (family/office) | Planned |
 
 ## 5. Non-functional requirements
 

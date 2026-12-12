@@ -134,7 +134,7 @@
     <text class="ws" x="878" y="276">workers, rollups, dedup</text>
     <rect x="620" y="306" width="236" height="74" rx="8" fill="#232327"/>
     <text class="wt" x="632" y="328" font-size="12.5">Anomaly engine</text>
-    <text class="ws" x="632" y="346">58 rules (hardware, memory, disk,</text>
+    <text class="ws" x="632" y="346">55 rules (hardware, memory, disk,</text>
     <text class="ws" x="632" y="360">security) with duration + clear-down</text>
     <rect x="866" y="306" width="234" height="74" rx="8" fill="#232327"/>
     <text class="wt" x="878" y="328" font-size="12.5">Alerts &amp; notifications</text>

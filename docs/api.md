@@ -115,6 +115,22 @@ response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 | `POST` | `/api/v1/telemetry/ingest/batch` | Ingest Several Readings at Once | device key |
 
 
+### Release 1.3 endpoints
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| GET | `/activity?kind=all\|signin\|alerts\|fixes\|pcs\|security` | user | last 7 days of the account's activity |
+| POST | `/agent/daily-check` | device key | `{day, utc_offset_minutes}` → the day's report (`ready` or `no_data`) |
+| GET | `/devices/{id}/reports` | owner | daily reports, newest first (30 days) |
+| POST | `/agent/goodbye` | device key | `{reason: shutdown\|sleep\|stop}`: silence after it raises no alert |
+| POST | `/agent/incident` | device key | `{cause: bluescreen\|forced_off\|power_lost, at, bugcheck_code?, last_alive?}` |
+| GET | `/devices/{id}/incidents` | owner | outages of the last 7 days with their timeline |
+| POST | `/devices/{id}/alerts/{alert_id}/ai-script` | owner | Lectio AI writes a checked script (shown, not run) |
+| POST | `/ai-scripts/{id}/run` | owner | queue that exact script as fix `ai_script` (always asks on the PC) |
+| PATCH | `/devices/{id}` | owner | now also `ai_scripts_enabled` |
+
+Request bodies sent with `Content-Encoding: gzip` are unpacked (8 MB limit: 413; broken gzip: 400).
+
 ### WebSocket streams
 
 | Path | What it streams |

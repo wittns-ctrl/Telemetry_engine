@@ -82,6 +82,14 @@ def _masked(ip: Optional[str]) -> Optional[str]:
 FIX_STATUS = {"succeeded": "done", "failed": "failed", "declined": "declined at the PC"}
 
 
+def _what(msg: str, d: dict) -> str:
+    """The alert's name as written ("CPU core temperature critical"), keeping acronyms like CPU intact."""
+    name = msg.split(":")[0].strip() if msg else ""
+    if not name:
+        name = str(d.get("rule") or "problem").replace("_", " ").lower()
+    return name[:1].upper() + name[1:]
+
+
 def describe(entry: AuditLog, pc_names: dict[str, str]) -> dict:
     """One entry in plain words: title, detail, kind and tone (ok, warn, bad)."""
     d = entry.details or {}
@@ -108,12 +116,12 @@ def describe(entry: AuditLog, pc_names: dict[str, str]) -> dict:
         title, detail, tone = "Suspicious sign-in activity blocked", where, "bad"
     elif e == E.ALERT_OPENED:
         msg = d.get("message", "")
-        title = "Alert: " + (msg.split(":")[0] if msg else d.get("rule", "problem")).lower().capitalize()
+        title = "Alert: " + _what(msg, d)
         detail = " · ".join(p for p in (pc, msg.partition(":")[2].strip()) if p)
         tone = "bad" if d.get("severity") == "CRITICAL" else "warn"
     elif e == E.ALERT_CLOSED:
         msg = d.get("message", "")
-        title = "Resolved: " + (msg.split(":")[0] if msg else d.get("rule", "problem")).lower()
+        title = "Resolved: " + _what(msg, d)
         detail = " · ".join(p for p in (pc, {"recovered": "back to normal", "no_reading": "no longer reported",
                                               "closed_by_user": "closed by you",
                                               "shutdown_normal": "it was shut down normally",

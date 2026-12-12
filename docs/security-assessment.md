@@ -42,6 +42,7 @@ independent penetration test.
 | 5 | Alerting on unusual sign-in failures | Low | [NAME] | later |
 | 6 | Trim the public health check | Low | [NAME] | later |
 | 7 | Independent penetration test | Medium | [NAME] | before any paid plan |
+| 8 | Solve with AI: the script checker narrows what a tricked AI could do but isn't a sandbox; keep the PC approval and opt-in, review `rules.json` changes carefully | Medium | [NAME] | ongoing |
 
 ## Not covered
 

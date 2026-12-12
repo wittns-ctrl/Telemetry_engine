@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1060" width="1280" height="1060" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif">
+  <title>Lectio user flows</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#45454c"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .lane { fill: #f4f4f6; }
+      .h { font-size: 19px; font-weight: 700; fill: #0e0e10; }
+      .sub { font-size: 12.5px; fill: #45454c; }
+      .box { fill: #ffffff; stroke: #c9c9cf; stroke-width: 1.2; }
+      .user { fill: #e8f5ea; stroke: #2f9e44; }
+      .pc { fill: #fff1db; stroke: #d9822b; }
+      .sys { fill: #ffffff; stroke: #c9c9cf; }
+      .ai { fill: #f1ebfd; stroke: #7c3aed; }
+      .bad { fill: #fde7ee; stroke: #c70036; }
+      .t { font-size: 13px; fill: #0e0e10; font-weight: 600; }
+      .s { font-size: 11.5px; fill: #45454c; }
+      .ln { stroke: #45454c; stroke-width: 1.4; fill: none; marker-end: url(#a); }
+      .no { stroke: #c70036; stroke-dasharray: 4 3; }
+      .lbl { font-size: 11px; fill: #45454c; font-style: italic; }
+    </style>
+  </defs>
+  <rect class="bg" width="1280" height="1060"/>
+  <text x="40" y="44" style="font-size:26px;font-weight:700;fill:#0e0e10">Lectio: the five main user flows</text>
+  <g transform="translate(40,62)">
+    <rect class="box user" x="0" y="0" width="18" height="14" rx="3"/><text class="sub" x="26" y="12">the person on the website</text>
+    <rect class="box pc" x="210" y="0" width="18" height="14" rx="3"/><text class="sub" x="236" y="12">on the PC (agent, notification, Allow box)</text>
+    <rect class="box sys" x="520" y="0" width="18" height="14" rx="3"/><text class="sub" x="546" y="12">Lectio's server</text>
+    <rect class="box ai" x="690" y="0" width="18" height="14" rx="3"/><text class="sub" x="716" y="12">Lectio AI</text>
+    <rect class="box bad" x="830" y="0" width="18" height="14" rx="3"/><text class="sub" x="856" y="12">a problem</text>
+  </g>
+
+  <!-- 1. Get started -->
+  <rect class="lane" x="24" y="96" width="1232" height="168" rx="14"/>
+  <text class="h" x="44" y="126">1. Get started</text>
+  <g>
+    <rect class="box user" x="44" y="146" width="190" height="86" rx="10"/><text class="t" x="58" y="172">Create account</text><text class="s" x="58" y="192">email + 6-digit code,</text><text class="s" x="58" y="208">or Google</text>
+    <rect class="box user" x="282" y="146" width="190" height="86" rx="10"/><text class="t" x="296" y="172">Download for Windows</text><text class="s" x="296" y="192">lectio-agent.exe</text><text class="s" x="296" y="208">(GitHub release)</text>
+    <rect class="box pc" x="520" y="146" width="190" height="86" rx="10"/><text class="t" x="534" y="172">Run it, click Yes</text><text class="s" x="534" y="192">sign in, name the PC;</text><text class="s" x="534" y="208">service installed</text>
+    <rect class="box sys" x="758" y="146" width="190" height="86" rx="10"/><text class="t" x="772" y="172">PC linked</text><text class="s" x="772" y="192">device key issued;</text><text class="s" x="772" y="208">readings every 5 s</text>
+    <rect class="box user" x="996" y="146" width="240" height="86" rx="10"/><text class="t" x="1010" y="172">Home answers 5 questions</text><text class="s" x="1010" y="192">too hot? struggling? storage?</text><text class="s" x="1010" y="208">broken? safe?</text>
+    <path class="ln" d="M234 189 H278"/><path class="ln" d="M472 189 H516"/><path class="ln" d="M710 189 H754"/><path class="ln" d="M948 189 H992"/>
+  </g>
+
+  <!-- 2. Alert to fix -->
+  <rect class="lane" x="24" y="280" width="1232" height="196" rx="14"/>
+  <text class="h" x="44" y="310">2. An alert, and fixing it</text>
+  <g>
+    <rect class="box bad" x="44" y="330" width="176" height="86" rx="10"/><text class="t" x="58" y="356">Reading over a limit</text><text class="s" x="58" y="376">for long enough</text><text class="s" x="58" y="392">(55 rules)</text>
+    <rect class="box sys" x="262" y="330" width="196" height="86" rx="10"/><text class="t" x="276" y="356">Alert raised</text><text class="s" x="276" y="376">pop-up + bell, email;</text><text class="s" x="276" y="392">critical: PC notification</text>
+    <rect class="box user" x="500" y="330" width="176" height="86" rx="10"/><text class="t" x="514" y="356">Click Fix</text><text class="s" x="514" y="376">options, best first;</text><text class="s" x="514" y="392">"why is this happening?"</text>
+    <rect class="box user" x="718" y="330" width="176" height="86" rx="10"/><text class="t" x="732" y="356">Fix it</text><text class="s" x="732" y="376">or "Show me how"</text><text class="s" x="732" y="392">for things you do</text>
+    <rect class="box pc" x="936" y="330" width="146" height="86" rx="10"/><text class="t" x="950" y="356">Big fix?</text><text class="s" x="950" y="376">"Allow?" on the PC</text><text class="s" x="950" y="392">No = nothing runs</text>
+    <rect class="box sys" x="1112" y="330" width="124" height="86" rx="10"/><text class="t" x="1126" y="356">Result</text><text class="s" x="1126" y="376">fix history,</text><text class="s" x="1126" y="392">Activity log</text>
+    <path class="ln" d="M220 373 H258"/><path class="ln" d="M458 373 H496"/><path class="ln" d="M676 373 H714"/><path class="ln" d="M894 373 H932"/><path class="ln" d="M1082 373 H1108"/>
+    <text class="lbl" x="500" y="450">Reading back within its limit for long enough closes the alert on its own; "I've dealt with this" closes it by hand.</text>
+  </g>
+
+  <!-- 3. Solve with AI -->
+  <rect class="lane" x="24" y="492" width="1232" height="196" rx="14"/>
+  <text class="h" x="44" y="522">3. Solve with AI (off until switched on per PC)</text>
+  <g>
+    <rect class="box user" x="44" y="542" width="170" height="86" rx="10"/><text class="t" x="58" y="568">Solve with AI</text><text class="s" x="58" y="588">in the alert, below</text><text class="s" x="58" y="604">the usual fixes</text>
+    <rect class="box ai" x="252" y="542" width="180" height="86" rx="10"/><text class="t" x="266" y="568">AI writes a script</text><text class="s" x="266" y="588">from Lectio's own alert</text><text class="s" x="266" y="604">facts (data, not orders)</text>
+    <rect class="box sys" x="470" y="542" width="180" height="86" rx="10"/><text class="t" x="484" y="568">Safety check</text><text class="s" x="484" y="588">only listed commands;</text><text class="s" x="484" y="604">fails: 1 retry, then none</text>
+    <rect class="box user" x="688" y="542" width="180" height="86" rx="10"/><text class="t" x="702" y="568">Read and Run</text><text class="s" x="702" y="588">plain steps + the exact</text><text class="s" x="702" y="604">script; risk label</text>
+    <rect class="box pc" x="906" y="542" width="180" height="86" rx="10"/><text class="t" x="920" y="568">PC shows the script</text><text class="s" x="920" y="588">checks it again + hash;</text><text class="s" x="920" y="604">Yes? (No is default)</text>
+    <rect class="box sys" x="1112" y="542" width="124" height="86" rx="10"/><text class="t" x="1126" y="568">Runs, reports</text><text class="s" x="1126" y="588">output in fix</text><text class="s" x="1126" y="604">history</text>
+    <path class="ln" d="M214 585 H248"/><path class="ln" d="M432 585 H466"/><path class="ln" d="M650 585 H684"/><path class="ln" d="M868 585 H902"/><path class="ln" d="M1086 585 H1108"/>
+    <text class="lbl" x="470" y="662">Refused: downloads, deleting, closing programs, hidden code, antivirus settings, accounts, scheduled tasks, Lectio itself.</text>
+  </g>
+
+  <!-- 4. Offline / crash -->
+  <rect class="lane" x="24" y="704" width="1232" height="168" rx="14"/>
+  <text class="h" x="44" y="734">4. A PC stops without warning</text>
+  <g>
+    <rect class="box bad" x="44" y="754" width="186" height="86" rx="10"/><text class="t" x="58" y="780">PC goes silent</text><text class="s" x="58" y="800">no goodbye (normal</text><text class="s" x="58" y="816">shutdown says goodbye)</text>
+    <rect class="box sys" x="272" y="754" width="190" height="86" rx="10"/><text class="t" x="286" y="780">5 minutes later</text><text class="s" x="286" y="800">"went offline without</text><text class="s" x="286" y="816">warning" alert + email</text>
+    <rect class="box pc" x="504" y="754" width="190" height="86" rx="10"/><text class="t" x="518" y="780">PC starts again</text><text class="s" x="518" y="800">agent reads Windows'</text><text class="s" x="518" y="816">crash / power record</text>
+    <rect class="box sys" x="736" y="754" width="200" height="86" rx="10"/><text class="t" x="750" y="780">Back online</text><text class="s" x="750" y="800">alert closes, 2nd email;</text><text class="s" x="750" y="816">cause found or inferred</text>
+    <rect class="box user" x="978" y="754" width="258" height="86" rx="10"/><text class="t" x="992" y="780">"Stopped unexpectedly" card</text><text class="s" x="992" y="800">the story in order, Run a full</text><text class="s" x="992" y="816">scan, See readings</text>
+    <path class="ln" d="M230 797 H268"/><path class="ln" d="M462 797 H500"/><path class="ln" d="M694 797 H732"/><path class="ln" d="M936 797 H974"/>
+  </g>
+
+  <!-- 5. Daily check -->
+  <rect class="lane" x="24" y="888" width="1232" height="148" rx="14"/>
+  <text class="h" x="44" y="918">5. The daily check</text>
+  <g>
+    <rect class="box pc" x="44" y="938" width="220" height="78" rx="10"/><text class="t" x="58" y="964">8 pm on the PC</text><text class="s" x="58" y="984">(or next start) agent asks</text>
+    <rect class="box sys" x="306" y="938" width="240" height="78" rx="10"/><text class="t" x="320" y="964">Report built from the day</text><text class="s" x="320" y="984">score /100, findings, to-do</text>
+    <rect class="box pc" x="588" y="938" width="220" height="78" rx="10"/><text class="t" x="602" y="964">Notification</text><text class="s" x="602" y="984">"Daily check: 80/100 …"</text>
+    <rect class="box user" x="850" y="938" width="386" height="78" rx="10"/><text class="t" x="864" y="964">Daily check card on Home</text><text class="s" x="864" y="984">what it found, what to do; last 30 days to pick from</text>
+    <path class="ln" d="M264 977 H302"/><path class="ln" d="M546 977 H584"/><path class="ln" d="M808 977 H846"/>
+  </g>
+</svg>

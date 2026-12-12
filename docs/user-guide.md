@@ -12,7 +12,7 @@ something is wrong and what to do about it.
 
 ## 2. Connect a PC
 
-1. On the PC, click **Download for Windows** (on the website, or My Devices).
+1. On the PC, click **Download for Windows** (on the website, or My PCs → **Add a PC**).
 2. Open `lectio-agent.exe`. If Windows says "Windows protected your PC", click
    **More info → Run anyway** (the program isn't code-signed yet).
 3. Click **Yes** when Windows asks for permission.
@@ -30,6 +30,11 @@ Green means fine; red means something needs a look — click **See what to do**.
 **Show advanced details** opens a tab per part (Processor, Graphics, Memory,
 Storage…) with live readings and charts, and the **Security** tab.
 
+Below them, Home shows the **Daily check** card and, if a PC stopped
+unexpectedly in the last week, its story (see sections 10 and 11).
+
+![Home](images/ui/10-home-summary.png)
+
 **The map** shows where your PCs are: by country, or exactly if you switch
 location on (see section 7).
 
@@ -42,7 +47,9 @@ When a reading stays outside a safe limit long enough, Lectio raises an alert:
 - for **critical** alerts, a **notification on the PC** itself, with
   **Open dashboard**.
 
-Open an alert to see **How to fix** and **Why is this happening?**. When you've
+Every alert has a green **Fix** button (on the pop-up, in the alerts window,
+on My PCs and in the Activity log). It opens the alert with the ways to solve
+it, best first, and starts **Why is this happening?**. When you've
 dealt with it, click **I've dealt with this**; if the problem is still there,
 Lectio raises it again.
 
@@ -64,6 +71,19 @@ Lectio can carry out some fixes on the PC for you:
 Bigger fixes show a Yes/No box **on the PC** first, so nothing happens without
 someone there agreeing. In **Settings → Fixes** you choose whether Lectio may
 run fixes, only safe ones, or just suggest them.
+
+### Solve with AI
+
+Under the usual fixes, **Solve with AI** asks Lectio AI to write a short script
+for the problem. You see what it will do in plain steps and can open the exact
+script. **Run on {PC}** sends it; the PC then shows the whole script and runs it
+only if someone there clicks **Yes** (No is the default).
+
+- It's off until you switch on **Let Lectio AI run scripts** for that PC in My PCs.
+- Lectio refuses scripts that download, delete, close programs, change
+  antivirus settings or accounts, or touch Lectio itself.
+
+![Solve with AI](images/ui/23-solve-with-ai.png)
 
 ## 6. Security
 
@@ -90,7 +110,29 @@ On **My Devices**, open a PC and switch on **Show its exact location**.
 - **Delete your account:** Settings → **Delete account**. Everything is erased
   immediately.
 
-## 9. Help
+## 9. Activity log
+
+**Activity** lists everything that happened on your account in the last 7
+days: sign-ins (with browser and a partly hidden address), alerts, fixes, PCs
+added or removed, agent updates, daily checks and unexpected shutdowns. Use the
+chips to filter, and **Fix** on an alert entry. Entries delete themselves after
+7 days.
+
+## 10. Daily check
+
+Every evening at 8 pm (or when the PC next starts), Lectio checks the PC's whole
+day and gives a **score out of 100**, **what it found** and **what to do**. A
+notification on the PC opens it. The card on Home keeps the last 30 days.
+
+## 11. When a PC stops without warning
+
+If a PC goes silent for 5 minutes without shutting down normally, you get an
+alert and an email; another email when it's back. After it restarts, Home
+shows what happened: alerts just before, when it stopped, when it came back and
+Windows' reason (blue screen, power button held, power lost). Use **Run a full
+scan** if malware was involved. Normal shutdowns and sleep raise nothing.
+
+## 12. Help
 
 - The **Help** page in the app answers common questions.
 - Contact: [SUPPORT EMAIL]

@@ -21,6 +21,14 @@ on failure). It runs these loops side by side:
 | Fix worker | every 10 s | takes fixes chosen on the website; runs only fixes in its own catalogue, re-checks parameters, asks at the PC before big ones, keeps undo records |
 | Notifier | every 15 s | takes new critical alerts and shows a Windows notification |
 | Locator | every 2 min, if the owner opted in | Windows Location position; sends on a move of more than ~100 m, a status change or every 30 min |
+| Daily checker | every 10 min | after 8 pm (or at the next start) asks for the day's report once, shows a notification |
+| Incident reporter | at start, then every minute | reads Kernel-Power 41 records since the last check and sends them until delivered; keeps the last sign of life; the service's power hook sends a goodbye on shutdown, sleep or stop |
+
+Uploads of 1 KB or more are gzip-compressed. AI-written scripts ("Solve with
+AI") run through the fix worker as fix `ai_script`: checked by
+`internal/scriptcheck` (the same `rules.json` as the API's `app/core/script_rules.json`),
+hash-checked, always shown in full and asked on the PC, run by Windows
+PowerShell with a 5-minute limit.
 
 The service runs in session 0, which has no desktop, so notifications and
 Windows Location run in a **helper**: the same program started as the
@@ -39,7 +47,7 @@ One uvicorn process in a Docker container on Render, behind Cloudflare.
 | Sign-in | `api/v1/auth.py`, `google_auth.py`, `core/security.py` — Argon2 passwords, short-lived JWT access tokens, rotating refresh tokens in an HttpOnly cookie, 6-digit email codes, Google OAuth, audit log |
 | Devices | `api/v1/devices.py` — register, rename, country, location switch, delete (cascades) |
 | Ingest | `api/v1/ingest.py`, `services/ingest_processor.py`, `telemetry_store.py`, `rollups.py` — device-key auth, batches up to 100, a queue with workers, duplicate-safe event ids, hourly and daily summaries |
-| Alerts | `services/anomaly_engine.py`, `core/anomaly_rules.py` — 58 rules with a duration before opening and a clear-down before closing; `alert_notifier.py` emails and webhooks; `websocket.py` live feed |
+| Alerts | `services/anomaly_engine.py`, `core/anomaly_rules.py` — 55 rules with a duration before opening and a clear-down before closing; `alert_notifier.py` emails and webhooks; `websocket.py` live feed |
 | Diagnosis | `services/ai_diagnostic_service.py` — Gemini with a rule-based fallback |
 | Fixes | `api/v1/fixes.py`, `core/fix_catalogue.py` — queue, fix levels, undo, audit |
 | Agent | `agent_alerts.py` (notifications), `agent_location.py` (location), `agent_download.py` |
@@ -85,7 +93,7 @@ its own memory and keeps working.
 
 1. The agent sends readings every 5 seconds.
 2. The API stores them and pushes each one live to open dashboards.
-3. Every reading is checked against 58 rules; a breach must last (for example
+3. Every reading is checked against 55 rules; a breach must last (for example
    30 s) before an alert opens.
 4. The alert is saved, emailed (warning and critical, at most once per 30
    minutes per PC and problem) and pushed to the dashboard's bell and pop-up.

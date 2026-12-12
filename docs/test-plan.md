@@ -4,9 +4,9 @@
 
 | Suite | Run | Covers | Count (Nov 2026) |
 | --- | --- | --- | --- |
-| Backend | `uv run pytest -q` | sign-in, tokens, email codes, Google; tenant isolation; ingest and batches; all alert rules and the engine; notifications; diagnosis; fixes and safety; rate limits behind proxies; security; location; retention and rollups; startup checks | 632 passed, 10 Redis tests skipped without a test Redis |
+| Backend | `uv run pytest -q` | sign-in, tokens, email codes, Google; tenant isolation; ingest and batches; all alert rules and the engine; notifications; diagnosis; fixes and safety; rate limits behind proxies; security; location; retention and rollups; startup checks | ~710 passed, 10 Redis tests skipped without a test Redis (adds activity, daily reports, gzip, offline watch, AI scripts and the script checker) |
 | Redis | `LECTIO_TEST_REDIS_URL=redis://… uv run pytest tests/test_shared_redis.py` | shared rate limits, caches, live relay | 10 |
-| Agent | `cd agent-go && go test ./...` | collectors (incl. Defender and Windows Location on a real PC), buffer, uploader, fixes, notifications, location | all packages |
+| Agent | `cd agent-go && go test ./...` | collectors (incl. Defender and Windows Location on a real PC), buffer, uploader, fixes, notifications, location, daily check, incidents, script checker (shared examples), a real PowerShell run | all packages |
 | Frontend | `npm --prefix frontend run build` and `npx oxlint` | compiles; lint | — |
 | CI | GitHub Actions `tests.yml` | backend suite on every push and pull request | — |
 

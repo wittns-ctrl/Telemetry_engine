@@ -6,11 +6,14 @@ Updated 28 November 2026.
 
 - Windows agent as a service, offline buffer, safe fixes with undo (1.0.x)
 - Plain-language dashboard, alerts window, email alerts, AI diagnosis
-- 58 alert rules from sourced thresholds
+- 55 alert rules from sourced thresholds
 - Windows notifications for critical alerts (1.1.0)
 - Malware detection with Microsoft Defender, Security tab (1.1.0)
 - Exact and approximate PC location on the map, opt-in (1.2.0)
 - Security pass: headers, working sign-in rate limit, hidden API docs
+- Release 1.3 (agent 1.3.0): activity log, Fix on every alert, working AI, daily check,
+  time-series storage and gzip uploads, offline alert + email, unexpected-shutdown story,
+  Solve with AI (reviewed scripts)
 
 ## Now — before inviting real users
 
@@ -22,7 +25,7 @@ Updated 28 November 2026.
 | Render Starter plan | no wake-up delays; background jobs keep running |
 | Paid Atlas tier or daily export | there are no backups today ([backup-restore.md](backup-restore.md)) |
 | Lower the reading/upload rate (read 10 s, upload 30 s) | fits Upstash's and Atlas's free limits per PC |
-| Publish agent 1.2.0 under its own tag | the 1.1.0 release currently holds the 1.2.0 file |
+| Set `GEMINI_MODEL` on Render; confirm Atlas runs MongoDB 7+ | AI answers; time-series storage |
 
 ## Next
 

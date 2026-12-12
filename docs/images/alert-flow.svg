@@ -53,7 +53,7 @@
   <!-- 3 -->
   <circle class="step" cx="40" cy="306" r="11"/><text class="sn" x="36" y="310">3</text>
   <rect class="note" x="380" y="288" width="330" height="48" rx="8"/>
-  <text class="t" x="394" y="308">58 rules checked on every reading</text>
+  <text class="t" x="394" y="308">55 rules checked on every reading</text>
   <text class="s" x="394" y="326">must last 30 s before an alert opens (no false alarms)</text>
   <!-- 4 -->
   <circle class="step" cx="40" cy="366" r="11"/><text class="sn" x="36" y="370">4</text>

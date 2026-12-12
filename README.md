@@ -97,7 +97,7 @@ matter in production are explained in [docs/deployment.md](docs/deployment.md).
 | --- | --- |
 | How it's built | [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [Alert thresholds](docs/alert-thresholds.md) |
 | Running it | [Deployment](docs/deployment.md) · [Agent releases](docs/agent-release.md) · [Runbook](docs/runbook.md) · [Backup and restore](docs/backup-restore.md) · [Secrets register](docs/secrets-register.md) · [Incident response](docs/incident-response.md) |
-| Product | [Product specification](docs/product-spec.md) · [Roadmap](docs/roadmap.md) · [User guide](docs/user-guide.md) · [Test plan](docs/test-plan.md) |
+| Product | [Product specification](docs/product-spec.md) · [Requirements](docs/requirements.md) · [User flows](docs/user-flows.md) · [UI design](docs/ui-design.md) · [Project plan](docs/project-plan.md) · [Roadmap](docs/roadmap.md) · [User guide](docs/user-guide.md) · [Test plan](docs/test-plan.md) |
 | Security and legal | [Security policy](SECURITY.md) · [Security assessment](docs/security-assessment.md) · [Legal pages to complete](docs/legal-checklist.md) · [Data processing agreement](docs/data-processing-agreement.md) · [Third-party notices](docs/third-party-notices.md) |
 | Project | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Licence](LICENSE) · [UI screenshots](docs/images/ui/) |
 
