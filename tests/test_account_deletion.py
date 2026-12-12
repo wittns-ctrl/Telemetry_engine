@@ -8,20 +8,26 @@ import pytest
 from beanie import init_beanie
 
 from app.core.security import create_access_token, get_password_hash
+from app.models.ai_script import AiScript
 from app.models.alert import AlertSeverity, AnomalyAlertDocument
 from app.models.audit_log import AuditEventType, AuditLog
 from app.db.session import DOCUMENT_MODELS
+from app.models.daily_report import DailyReport
 from app.models.email_verification import EmailVerification
 from app.models.fix import FixRequest, FixStatus
+from app.models.incident import Incident
+from app.models.location import LocationHistory
+from app.models.log_archive import LogArchive
 from app.models.metric import Metrics
 from app.models.password_reset import PasswordReset
 from app.models.refresh_token import RefreshToken
+from app.models.removed_device import RemovedDevice
 from app.models.rollup import TelemetryRollupDocument
 from app.models.telemetry import Device, TelemetrySnapshotDocument
 from app.models.user import User, UserRole
 
-# Every collection the app has, so a new one that holds user data can't be
-# forgotten here (counts_for must then cover it too).
+# Every collection the app has. counts_for looks in all of them, so a new one
+# fails these tests until make_user_with_data fills it and deletion erases it.
 ALL_MODELS = DOCUMENT_MODELS
 
 
@@ -63,6 +69,13 @@ async def make_user_with_data(email: str) -> User:
     await PasswordReset(user_id=uid, token_hash=uuid.uuid4().hex, email=email, expires_at=now + timedelta(hours=1)).insert()
     await AuditLog(user_id=uid, event_type=AuditEventType.LOGIN_SUCCESS, ip_address="203.0.113.7").insert()
     await FixRequest(user_id=user.id, device_id=device.id, fix_id="cool_down", status=FixStatus.SUCCEEDED).insert()
+    await LocationHistory(user_id=user.id, device_id=device.id, latitude=1.0, longitude=2.0).insert()
+    await DailyReport(user_id=user.id, device_id=device.id, day="2026-12-01").insert()
+    await Incident(user_id=user.id, device_id=device.id, went_silent_at=now).insert()
+    await AiScript(user_id=user.id, device_id=device.id, alert_id=device.id, summary="s", script="Get-Date",
+                   sha256="0" * 64).insert()
+    await RemovedDevice(user_id=user.id, ingest_key_hash=uuid.uuid4().hex, device_name="Old PC").insert()
+    await LogArchive(user_id=uid, day="2026-12-01", entries=1, raw_bytes=2, data=b"{}").insert()
     return user
 
 
@@ -76,19 +89,12 @@ async def _summary(user: User, device: Device, now: datetime) -> None:
 
 
 async def counts_for(user: User) -> dict:
-    uid, oid = str(user.id), user.id
+    """How many records each collection holds for the user (ids are stored as text in some)."""
+    ids = [user.id, str(user.id)]
     return {
-        "user": await User.find(User.id == oid).count(),
-        "devices": await Device.find(Device.user_id == oid).count(),
-        "readings": await TelemetrySnapshotDocument.find(TelemetrySnapshotDocument.user_id == oid).count(),
-        "summaries": await TelemetryRollupDocument.find(TelemetryRollupDocument.user_id == oid).count(),
-        "alerts": await AnomalyAlertDocument.find(AnomalyAlertDocument.user_id == oid).count(),
-        "metrics": await Metrics.find(Metrics.user_id == uid).count(),
-        "sessions": await RefreshToken.find(RefreshToken.user_id == uid).count(),
-        "email_tokens": await EmailVerification.find(EmailVerification.user_id == uid).count(),
-        "reset_tokens": await PasswordReset.find(PasswordReset.user_id == uid).count(),
-        "audit_logs": await AuditLog.find(AuditLog.user_id == uid).count(),
-        "fixes": await FixRequest.find(FixRequest.user_id == oid).count(),
+        model.get_collection_name(): await model.get_pymongo_collection().count_documents(
+            {("_id" if model is User else "user_id"): {"$in": ids}})
+        for model in ALL_MODELS
     }
 
 
@@ -128,12 +134,12 @@ async def test_google_only_account_must_have_signed_in_recently(full_db, async_c
     response = await delete_account(async_client, user, password=None)
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "reauth_required"
-    assert (await counts_for(user))["user"] == 1
+    assert (await counts_for(user))[User.get_collection_name()] == 1
 
     user.last_login_at = datetime.now(timezone.utc)
     await user.save()
     assert (await delete_account(async_client, user, password=None)).status_code == 200
-    assert (await counts_for(user))["user"] == 0
+    assert (await counts_for(user))[User.get_collection_name()] == 0
 
 
 @pytest.mark.asyncio
@@ -177,7 +183,7 @@ async def test_delete_device_removes_its_readings_and_alerts_only(full_db, async
     assert await Device.get(kept.id) is not None
     assert await TelemetrySnapshotDocument.find(TelemetrySnapshotDocument.device_id == kept.id).count() == 1
     assert await TelemetryRollupDocument.find(TelemetryRollupDocument.device_id == kept.id).count() == 1
-    assert (await counts_for(user))["metrics"] == 1
+    assert (await counts_for(user))[Metrics.get_collection_name()] == 1
     # Another account is untouched.
     assert all(n == 1 for n in (await counts_for(other)).values())
 

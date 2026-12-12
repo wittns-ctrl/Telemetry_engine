@@ -25,6 +25,8 @@ from app.models.location import LocationHistory
 from app.models.daily_report import DailyReport
 from app.models.incident import Incident
 from app.models.ai_script import AiScript
+from app.models.log_archive import LogArchive
+from app.models.removed_device import RemovedDevice
 from app.models.telemetry import Device, TelemetrySnapshotDocument
 from app.models.alert import AnomalyAlertDocument
 from app.models.fix import FixRequest
@@ -564,7 +566,7 @@ async def delete_account(
     """Permanently erase the account and everything stored for it.
 
     Removes the user's devices, readings, alerts, legacy metrics, sign-in
-    sessions, email/password tokens and security logs, then the user record
+    sessions, email/password tokens, security logs and their zipped copies, then the user record
     itself. The user record goes last so a failure part-way can be retried
     by calling this again. Nothing is kept, including the audit trail, so the
     erasure promised in the privacy policy is complete.
@@ -593,9 +595,12 @@ async def delete_account(
     await FixRequest.find(FixRequest.user_id == user_oid).delete()
     metrics = await Metrics.find(Metrics.user_id == user_id).delete()
     await Device.find(Device.user_id == user_oid).delete()
+    await RemovedDevice.find(RemovedDevice.user_id == user_oid).delete()
     await EmailVerification.find(EmailVerification.user_id == user_id).delete()
     await PasswordReset.find(PasswordReset.user_id == user_id).delete()
     await AuditLog.find(AuditLog.user_id == user_id).delete()
+    # After the log itself, so the archiver has nothing left to pack again.
+    await LogArchive.find(LogArchive.user_id == user_id).delete()
     await current_user.delete()
 
     logger.info(
