@@ -70,6 +70,9 @@ log lists each problem. The previous version keeps running until a deploy succee
 `frontend/vercel.json` holds the `/api/*` proxy to Render, the fallback that
 serves the app for every page address, and the security headers. If the API's
 address changes, update the proxy destination and the CSP's `connect-src` there.
+Browsers keep `/assets/*` for a year: each file's name changes with its contents.
+`index.html` is still checked on every visit, so a new version shows at once.
+A missing asset must return 404, not the app's page, or that page would be kept.
 
 After changing a `VITE_*` variable, redeploy: they are read at build time.
 
