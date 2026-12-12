@@ -61,6 +61,8 @@ async def test_a_hot_day_with_alerts_and_malware(async_client, keyed_device):
     assert report.todo[0].startswith("Remove the threat")
     areas = {f.area: f.tone for f in report.findings}
     assert areas["heat"] == "bad" and areas["security"] == "bad" and areas["memory"] == "warn"
+    # Alert names keep their own capitals (CPU, Defender)
+    assert "1 serious alert: CPU core temperature critical." in [f.text for f in report.findings]
 
 
 async def test_no_readings_no_report(async_client, keyed_device):

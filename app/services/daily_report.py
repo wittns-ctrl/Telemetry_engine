@@ -123,7 +123,7 @@ def analyse(stats: dict, alerts: list, fixes: list, security, latest: Optional[d
     if crit or warn:
         names = list(dict.fromkeys(a.message.split(":")[0] for a in crit + warn))
         counts = [f"{n} {kind} alert{'s' if n != 1 else ''}" for n, kind in ((len(crit), "serious"), (len(warn), "warning")) if n]
-        find("alerts", f"{' and '.join(counts).capitalize()}: {', '.join(names[:3]).lower()}.", "bad" if crit else "warn")
+        find("alerts", f"{' and '.join(counts).capitalize()}: {', '.join(names[:3])}.", "bad" if crit else "warn")
     else:
         find("alerts", "No alerts today.")
     done = [f for f in fixes if f.status.value == "succeeded"]
