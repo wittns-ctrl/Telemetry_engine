@@ -4,7 +4,7 @@
 // page until contactEmail is set, then becomes a mailto: link.
 export const SITE = {
   company: 'Mugisha Bienvenue', // e.g. 'Lectio Ltd' or your own name if you run it personally
-  contactEmail: null, // e.g. 'hello@yourdomain.com'
+  contactEmail: 'mugishawitness15@gmail.com', // e.g. 'hello@yourdomain.com'
   hosting: 'MongoDB Atlas in Cape Town, South Africa', // where the database lives, e.g. 'MongoDB Atlas, EU (Frankfurt) region'
   emailProvider: 'SendLiberty (using Gmail)', // who sends verification and reset emails, e.g. 'Brevo' or 'Amazon SES'
   logRetention: '7 days', // the activity log (sign-ins, alerts, fixes) expires after this
