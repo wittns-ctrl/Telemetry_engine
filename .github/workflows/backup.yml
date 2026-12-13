@@ -1,47 +1,76 @@
 name: Database backup
 
-# Every night: an encrypted copy of the database (scripts/db_backup.py),
-# kept as a workflow artifact for 30 days. The repository is public, so the
-# file is encrypted with BACKUP_PASSPHRASE: without it the artifact is
-# unreadable. See docs/backup-restore.md.
+# Every night: an encrypted copy of the database, kept as a workflow artifact
+# for 30 days. The API makes and encrypts it (POST /ops/backup,
+# app/api/v1/backup.py), because Atlas lets only the API's server in: this job
+# never sees the database address or the passphrase. See docs/backup-restore.md.
 #
-# Needs three repository secrets: MONGODB_URI, MONGO_DB, BACKUP_PASSPHRASE.
+# The repository is public, so anyone signed in to GitHub can download the
+# artifact (unreadable without the passphrase) and read this log: print nothing
+# about what's inside.
+#
+# Needs one repository secret, BACKUP_TOKEN: the same value as on Render.
 
 on:
   schedule:
     - cron: "17 2 * * *"   # 02:17 UTC daily
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: db-backup
   cancel-in-progress: false
+
+env:
+  # Straight to Render: the website's proxy gives up on slow answers.
+  API: https://telemetry-engine-w57g.onrender.com/api/v1
 
 jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.14"
-
-      - run: pip install "pymongo==4.17.0" "cryptography==50.0.0"
+      # The free Render plan sleeps when idle; the first request wakes it.
+      - name: Wake the API
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -sf -m 60 -o /dev/null "$API/health"; then echo "API is up"; exit 0; fi
+            echo "Not answering yet (attempt $attempt)"; sleep 15
+          done
+          echo "::error::The API didn't answer. Is Render up? See docs/runbook.md"; exit 1
 
       - name: Back up
         env:
-          MONGODB_URI: ${{ secrets.MONGODB_URI }}
-          MONGO_DB: ${{ secrets.MONGO_DB }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
         run: |
-          if [ -z "$MONGODB_URI" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::Set the MONGODB_URI, MONGO_DB and BACKUP_PASSPHRASE repository secrets"; exit 1
+          if [ -z "$BACKUP_TOKEN" ]; then
+            echo "::error::Set the BACKUP_TOKEN repository secret (the same value as on Render)"; exit 1
           fi
-          python scripts/db_backup.py backup --out backups
+          file="lectio-backup-$(date -u +%F).enc"
+          for attempt in 1 2 3; do
+            # The token goes in through stdin, not the command line.
+            status=$(printf 'X-Backup-Token: %s\n' "$BACKUP_TOKEN" |
+              curl -sS -m 300 -X POST -H @- -o answer -w '%{http_code}' "$API/ops/backup") || status="none"
+            [ "$status" = 200 ] && break
+            # Wrong token or not set up: trying again won't help.
+            case "$status" in 403|404|503) break ;; esac
+            echo "Attempt $attempt: HTTP $status"; [ "$attempt" = 3 ] || sleep 30
+          done
+          if [ "$status" != 200 ]; then
+            case "$status" in
+              403) why="the BACKUP_TOKEN secret here and on Render are different" ;;
+              404) why="the API running on Render doesn't have the backup endpoint yet" ;;
+              503) why="BACKUP_TOKEN or BACKUP_PASSPHRASE is missing or too short on Render, or the database is unreachable" ;;
+              *)   why="see the API's log on Render" ;;
+            esac
+            echo "::error::Backup failed (HTTP $status): $why"; exit 1
+          fi
+          if [ "$(head -c 9 answer)" != "LECTIOBK1" ]; then
+            echo "::error::The answer isn't an encrypted Lectio backup"; exit 1
+          fi
+          mkdir backups && mv answer "backups/$file"
+          echo "Saved $file ($(stat -c %s "backups/$file") bytes)"
 
       - uses: actions/upload-artifact@v5
         with:

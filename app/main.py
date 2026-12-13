@@ -37,6 +37,7 @@ from app.api.v1 import processes as processes_router
 from app.services.offline_watch import offline_watch
 from app.services.log_archive import log_archiver
 from app.api.v1 import fixes as fixes_router
+from app.api.v1 import backup as backup_router
 
 
 @asynccontextmanager
@@ -122,6 +123,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # --- SYSTEM HEALTH & PERFORMANCE ---
 app.include_router(system_router.router, prefix="/api/v1")
+app.include_router(backup_router.router, prefix="/api/v1")
 
 # --- AUTH ROUTES ---
 app.include_router(auth_router.router, prefix="/api/v1")

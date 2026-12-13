@@ -52,6 +52,7 @@ AUTH_PATHS = frozenset({
     "/api/v1/auth/resend-verification",
     "/api/v1/auth/google/login",
     "/api/v1/auth/google/callback",
+    "/api/v1/ops/backup",
 })
 
 INGEST_PATH = "/api/v1/telemetry/ingest"

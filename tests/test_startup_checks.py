@@ -17,6 +17,7 @@ def prod(**overrides):
         GOOGLE_CLIENT_ID=None, GOOGLE_CLIENT_SECRET=None, GOOGLE_REDIRECT_URI=None,
         RATE_LIMIT_ENABLED=True, EMAIL_FROM="Lectio <alerts@lectio.example>",
         GEMINI_API_KEY="key", REDIS_URL="redis://redis:6379/0",
+        BACKUP_TOKEN="b" * 40, BACKUP_PASSPHRASE="p" * 20,
     )
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -80,6 +81,13 @@ def test_missing_ai_key_and_redis_only_warn():
     errors, warnings = review(prod(GEMINI_API_KEY=None, REDIS_URL=None), email_configured=True)
     assert errors == []
     assert any("GEMINI" in w for w in warnings) and any("REDIS_URL" in w for w in warnings)
+
+
+def test_missing_or_weak_backup_settings_only_warn():
+    for weak in ({"BACKUP_TOKEN": None}, {"BACKUP_PASSPHRASE": ""}, {"BACKUP_TOKEN": "short"}):
+        errors, warnings = review(prod(**weak), email_configured=True)
+        assert errors == [] and any("BACKUP_TOKEN" in w for w in warnings)
+    assert not any("BACKUP_TOKEN" in w for w in review(prod(), email_configured=True)[1])
 
 
 def test_every_problem_is_listed_at_once():

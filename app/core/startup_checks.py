@@ -16,6 +16,8 @@ from __future__ import annotations
 import logging
 from urllib.parse import urlparse
 
+from app.services import db_backup
+
 logger = logging.getLogger(__name__)
 
 KNOWN_ENVIRONMENTS = {"development", "production", "test", "testing"}
@@ -94,6 +96,8 @@ def review(settings, email_configured: bool) -> tuple[list[str], list[str]]:
 
     if not settings.GEMINI_API_KEY:
         warnings.append("GEMINI_API_KEY isn't set: diagnoses and fix advice use the built-in rules, not the AI.")
+    if not db_backup.configured(settings.BACKUP_TOKEN, settings.BACKUP_PASSPHRASE):
+        warnings.append("BACKUP_TOKEN (32+ characters) and BACKUP_PASSPHRASE (16+) aren't both set: the nightly backup can't run.")
     if not settings.REDIS_URL:
         warnings.append("REDIS_URL isn't set: run exactly one API process (no shared rate limits or live updates).")
 

@@ -40,6 +40,7 @@ DB-IP location database (a failed download only disables estimates), copies
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in | from Google Cloud Console |
 | `GOOGLE_REDIRECT_URI` | for Google sign-in | `https://getlectio.vercel.app/api/v1/auth/google/callback` (also in Google Cloud Console) |
 | `GEMINI_API_KEY` | optional | AI diagnosis; without it, built-in rules |
+| `BACKUP_TOKEN`, `BACKUP_PASSPHRASE` | for nightly backups | at least 32 and 16 random characters; see [backup-restore.md](backup-restore.md) |
 | `REDIS_URL` | optional | Upstash `rediss://default:<password>@<host>:6379` (note `rediss`) |
 | `ALERT_EMAILS_ENABLED`, `ALERT_EMAIL_MIN_SEVERITY`, `ALERT_EMAIL_COOLDOWN_MINUTES` | optional | defaults `true`, `WARNING`, `30` |
 | `TELEMETRY_RETENTION_DAYS` | optional | raw readings, default `7` |
@@ -78,11 +79,11 @@ After changing a `VITE_*` variable, redeploy: they are read at build time.
 
 ## MongoDB Atlas
 
-- **Network Access:** Render has no fixed outgoing address on its standard
-  plans, so `0.0.0.0/0` is needed; the database user's strong password is the
-  protection. Add your own address to reach the database from your PC.
-- **Tier:** the free M0 tier has 512 MB and **no backups**. Move to a paid tier
-  before real users depend on it (see [backup-restore.md](backup-restore.md)).
+- **Network Access:** allow only the outgoing address ranges Render lists for
+  the service (Render → the service → *Connect* → *Outbound*), not `0.0.0.0/0`.
+  To reach the database from your PC, add your own address as a *temporary* entry.
+- **Tier:** the free M0 tier has 512 MB and **no backups of its own**; Lectio
+  makes its own every night (see [backup-restore.md](backup-restore.md)).
 - Indexes are created and migrated by the API on start (`app/db/session.py`).
 
 ## Upstash Redis

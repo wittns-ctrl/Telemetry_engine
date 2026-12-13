@@ -16,31 +16,43 @@
 ## Current state
 
 The Atlas free tier (M0) has **no automatic backups of its own**, so Lectio
-makes its own: **every night at 02:17 UTC** the GitHub Actions workflow
-[`backup.yml`](../.github/workflows/backup.yml) runs
-[`scripts/db_backup.py`](../scripts/db_backup.py) and keeps an **encrypted**
-copy for 30 days as a workflow artifact (Actions → Database backup → a run →
-*lectio-db-backup*).
+makes its own, **every night at 02:17 UTC**:
+
+1. The GitHub Actions workflow [`backup.yml`](../.github/workflows/backup.yml)
+   wakes the API and asks it for a backup (`POST /api/v1/ops/backup`, with
+   `BACKUP_TOKEN`).
+2. The API reads the database, encrypts the copy with `BACKUP_PASSPHRASE` and
+   sends it back ([`app/services/db_backup.py`](../app/services/db_backup.py)).
+   Atlas only lets the API's server in, so GitHub couldn't do this itself.
+3. GitHub keeps the **encrypted** file for 30 days as a workflow artifact
+   (Actions → Database backup → a run → *lectio-db-backup*).
 
 - Every collection is included except the raw readings (`telemetry_snapshots`:
   large, and deleted after 7 days anyway).
-- The file is encrypted with AES-256-GCM using `BACKUP_PASSPHRASE`. The
-  repository is public: without the passphrase the artifact can't be read or
-  altered undetected.
+- The file is encrypted with AES-256-GCM. The repository is public, so anyone
+  signed in to GitHub can download it, but without the passphrase it can't be
+  read, or altered undetected. GitHub never has the passphrase.
+- A failed night shows as a failed run. GitHub turns scheduled workflows off
+  after 60 days without activity in a public repository: look in now and then.
 
 ### Set it up (once)
 
-1. GitHub → the repository → Settings → Secrets and variables → Actions →
-   *New repository secret*, three times:
-   - `MONGODB_URI`: the Atlas connection string (the same as on Render);
-   - `MONGO_DB`: the database name (the same as on Render);
-   - `BACKUP_PASSPHRASE`: a long passphrase (at least 16 characters).
-     **Also save it in your password manager**: it's the only way to open a
-     backup, and GitHub never shows a secret again.
-2. Atlas → Network Access must allow GitHub's runners (`0.0.0.0/0`, which a
-   free Render service needs too).
-3. Actions → *Database backup* → *Run workflow* once, and check the run ends
+1. Make a token and a passphrase (two different values):
+   `python -c "import secrets; print(secrets.token_urlsafe(48))"`
+   **Save the passphrase in your password manager**: it's the only way to open
+   a backup.
+2. Render → the service → Environment: add `BACKUP_TOKEN` and
+   `BACKUP_PASSPHRASE`, and let it redeploy.
+3. GitHub → the repository → Settings → Secrets and variables → Actions → *New
+   repository secret*: `BACKUP_TOKEN`, the same value as on Render.
+4. Actions → *Database backup* → *Run workflow* once, and check the run ends
    green with an artifact.
+
+### Back up by hand
+
+From a PC whose address is in Atlas → Network Access (add it as a temporary
+entry), with `MONGODB_URI`, `MONGO_DB` and `BACKUP_PASSPHRASE` set:
+`python scripts/db_backup.py backup --out <folder outside the repository>`
 
 **Option A — paid Atlas tier (later).** An M10 or larger cluster adds
 continuous cloud backups with point-in-time restore. Set:
@@ -70,4 +82,5 @@ the result here:
 
 | Date | Backup used | Restored to | Time taken | Result |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | made by hand, 2026-12-12 | temporary local MongoDB 8.2 | 6 s | 1,027 documents, contents identical; the API reads every collection |
 | [DATE] | | | | |

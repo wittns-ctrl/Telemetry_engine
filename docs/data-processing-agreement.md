@@ -40,6 +40,7 @@ Data subjects: the Controller's users and the people who use the monitored PCs.
 | Vercel | website hosting | global edge |
 | MongoDB Atlas | database | [REGION] |
 | SendLiberty (Gmail sender) | email | [REGION] |
+| GitHub | encrypted database backups, 30 days | United States |
 | Google (Gemini API) | AI explanations and scripts (alert facts only, no names or emails) | [REGION] |
 
 The Processor tells the Controller [30] days before adding or replacing a sub-processor.

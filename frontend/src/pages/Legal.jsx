@@ -146,6 +146,7 @@ export function PrivacyPage() {
       <h2>Who we share it with</h2>
       <ul>
         <li><b>Hosting:</b> your account and readings are stored with <Fill value={LEGAL.hosting} label="hosting provider and region" />. Our servers run on Render and our website on Vercel.</li>
+        <li><b>Backups:</b> an encrypted copy of our database is stored with GitHub for 30 days. Only we can open it.</li>
         <li><b>Email delivery:</b> account and alert emails are sent through <Fill value={LEGAL.emailProvider} label="email provider" />, which receives your email address and the message.</li>
         <li><b>Google:</b> only if you choose to sign in with Google.</li>
         <li>
@@ -178,7 +179,7 @@ export function PrivacyPage() {
         <li>
           You can delete your account at any time under Settings. This immediately and permanently erases your account,
           machines, readings, alerts and security records, and signs you out everywhere. Copies in our backups are
-          overwritten as those backups expire.
+          deleted as those backups expire.
         </li>
       </ul>
 

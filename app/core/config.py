@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     SENDLIBERTY_API_KEY: str | None = None
     EMAIL_FROM: str | None = None  # e.g. "Lectio <yourproduct@gmail.com>", an account connected in SendLiberty
 
+    # Nightly backup (app/api/v1/backup.py): GitHub's job sends BACKUP_TOKEN (at
+    # least 32 characters) and receives the database encrypted with
+    # BACKUP_PASSPHRASE (at least 16). Off unless both are set.
+    BACKUP_TOKEN: str | None = None
+    BACKUP_PASSPHRASE: str | None = None
+
     # Optional URL that receives a POST for every threshold-breach alert
     ALERT_WEBHOOK_URL: str | None = None
 

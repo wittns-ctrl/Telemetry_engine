@@ -12,6 +12,8 @@ the repository.**
 | `GEMINI_API_KEY` | AI diagnosis | Render env; local `.env` | Google AI Studio | [DATE] | yearly |
 | `GOOGLE_CLIENT_SECRET` | Google sign-in | Render env; local `.env` | Google Cloud Console → Credentials | [DATE] | yearly |
 | `REDIS_URL` password | shared state | Render env; local `.env` | Upstash → database → Reset password | [DATE] | yearly |
+| `BACKUP_TOKEN` | GitHub's nightly job asks the API for a backup | Render env; GitHub repository secret | — (generate) | [DATE] | yearly, or on any leak |
+| `BACKUP_PASSPHRASE` | opens the backups | Render env; **password manager** | — (generate) | [DATE] | only on a leak: old backups need the old one |
 | Device keys | each PC's agent | hashed in MongoDB; DPAPI-encrypted on the PC | — | per PC | on removing a PC |
 | GitHub account | code, releases | — | github.com → Settings → Password and authentication | — | use 2FA |
 | Render, Vercel, Atlas, Upstash, SendLiberty, Google accounts | hosting and services | — | each service | — | use 2FA on every one |
@@ -41,12 +43,19 @@ Render, test (a diagnosis; a Google sign-in), then delete the old one.
 **Upstash.** Reset the password, update `REDIS_URL` on Render, check
 `"shared_state": "redis"` in the health check.
 
+**`BACKUP_TOKEN`.** Generate a new one, set it on Render and as the GitHub
+secret, then run the *Database backup* workflow once.
+
+**`BACKUP_PASSPHRASE`.** New backups use the new one. Keep the old one in the
+password manager until the last backup made with it has expired (30 days).
+
 **A PC's device key.** Delete the PC on My Devices (or remove it from the
 account); the key stops working at once. To relink: `lectio-agent link`.
 
 ## Rules
 
-- Secrets go in Render's environment and local `.env` only. `.env` is ignored
+- Secrets go in Render's environment and local `.env` only (`BACKUP_TOKEN` is
+  also a GitHub repository secret). `.env` is ignored
   by git; `.env.example` holds names, never values.
 - Don't paste secrets into chats, tickets, screenshots or logs. If one is
   exposed, rotate it the same day and note it in this table.
