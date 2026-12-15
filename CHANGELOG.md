@@ -5,7 +5,7 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Agent 1.9.0 — unreleased (deploy the API first)
+## Agent 1.9.0 — 2026-12-15 (deploy the API first)
 
 ### Added
 - **Apps using the most space.** The agent sends every installed app with the
@@ -14,7 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of "Check now" on the website. Names, publishers, sizes and install dates
   only; nothing is removed.
 
-## Server — unreleased
+## Server — 2026-12-15
 
 ### Added
 - **My PCs → Storage tab** (approved design A): the PC's apps by size, with
