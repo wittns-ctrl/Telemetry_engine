@@ -19,6 +19,7 @@ from app.models.ai_script import AiScript
 from app.models.alert import AnomalyAlertDocument
 from app.models.audit_log import AuditEventType
 from app.models.daily_report import DailyReport
+from app.models.installed_apps import InstalledAppsDocument
 from app.models.fix import FixRequest
 from app.models.incident import Incident
 from app.models.location import LocationHistory
@@ -47,6 +48,8 @@ async def remove_device(device: Device, by: str) -> None:
         TelemetryRollupDocument.device_id == device_id, TelemetryRollupDocument.user_id == user_id).delete()
     await LocationHistory.find(LocationHistory.device_id == device_id, LocationHistory.user_id == user_id).delete()
     await DailyReport.find(DailyReport.device_id == device_id, DailyReport.user_id == user_id).delete()
+    await InstalledAppsDocument.find(
+        InstalledAppsDocument.device_id == device_id, InstalledAppsDocument.user_id == user_id).delete()
     await Incident.find(Incident.device_id == device_id, Incident.user_id == user_id).delete()
     await AiScript.find(AiScript.device_id == device_id, AiScript.user_id == user_id).delete()
     alerts = await AnomalyAlertDocument.find(

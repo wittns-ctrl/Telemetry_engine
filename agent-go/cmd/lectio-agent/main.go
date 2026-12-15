@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"lectio/agent/internal/apps"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -380,9 +381,10 @@ func agentRun(ctx context.Context, console bool) error {
 	locationWake := make(chan struct{}, 1)
 	lastLocation := -1
 	var settingsMu sync.Mutex
-	var allProgramsWanted atomic.Bool
+	var allProgramsWanted, appsCheckWanted atomic.Bool
 	onSettings := func(s models.AgentSettings) {
 		allProgramsWanted.Store(s.FullProcesses)
+		appsCheckWanted.Store(s.AppsCheck)
 		settingsMu.Lock()
 		defer settingsMu.Unlock()
 		now := 0
@@ -406,6 +408,10 @@ func agentRun(ctx context.Context, console bool) error {
 		AllPrograms: func(c *api.Client) services.FixRunner {
 			return &services.ProgramLister{Send: c.SendAllProcesses, Wanted: allProgramsWanted.Load,
 				Log: log.With("component", "all-programs")}
+		},
+		Apps: func(c *api.Client) services.FixRunner {
+			return &apps.Checker{Send: c.SendInstalledApps, Wanted: appsCheckWanted.Load,
+				Log: log.With("component", "apps")}
 		},
 		Updates: func() services.FixRunner {
 			if !cfg.AutoUpdate || !service.RunningInstalled() {

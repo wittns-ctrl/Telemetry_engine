@@ -212,6 +212,21 @@ type AgentSettings struct {
 	FixLevel         string `json:"fix_level"`
 	// Someone opened "Show all programs" on the website.
 	FullProcesses bool `json:"full_processes"`
+	// Someone pressed "Check now" on the website's app-size list.
+	AppsCheck bool `json:"apps_check"`
+}
+
+// InstalledApp is one installed app and the space Windows records for it.
+type InstalledApp struct {
+	Name        string   `json:"name"`
+	Publisher   string   `json:"publisher,omitempty"`
+	SizeMB      *float64 `json:"size_mb"`                // nil: the app doesn't tell Windows its size
+	InstalledOn string   `json:"installed_on,omitempty"` // YYYY-MM-DD, when Windows knows it
+}
+
+// InstalledApps is every installed app, sent once a day and on "Check now".
+type InstalledApps struct {
+	Apps []InstalledApp `json:"apps"`
 }
 
 // FullProcessList is every running program, sent while someone is looking.
@@ -272,7 +287,7 @@ type FixResult struct {
 // Goodbye tells the server the PC is going away normally, so its silence
 // raises no "went offline without warning" alert.
 type Goodbye struct {
-	Reason string `json:"reason"` // shutdown, sleep or stop
+	Reason string     `json:"reason"`       // shutdown, sleep or stop
 	At     *time.Time `json:"at,omitempty"` // only for a goodbye sent late
 }
 

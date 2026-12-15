@@ -13,6 +13,7 @@ from app.models.alert import AlertSeverity, AnomalyAlertDocument
 from app.models.audit_log import AuditEventType, AuditLog
 from app.db.session import DOCUMENT_MODELS
 from app.models.daily_report import DailyReport
+from app.models.installed_apps import InstalledAppsDocument
 from app.models.email_verification import EmailVerification
 from app.models.fix import FixRequest, FixStatus
 from app.models.incident import Incident
@@ -71,6 +72,7 @@ async def make_user_with_data(email: str) -> User:
     await FixRequest(user_id=user.id, device_id=device.id, fix_id="cool_down", status=FixStatus.SUCCEEDED).insert()
     await LocationHistory(user_id=user.id, device_id=device.id, latitude=1.0, longitude=2.0).insert()
     await DailyReport(user_id=user.id, device_id=device.id, day="2026-12-01").insert()
+    await InstalledAppsDocument(user_id=user.id, device_id=device.id, apps=[{"name": "Game", "size_mb": 900.0}]).insert()
     await Incident(user_id=user.id, device_id=device.id, went_silent_at=now).insert()
     await AiScript(user_id=user.id, device_id=device.id, alert_id=device.id, summary="s", script="Get-Date",
                    sha256="0" * 64).insert()

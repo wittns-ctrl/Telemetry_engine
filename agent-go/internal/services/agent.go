@@ -47,6 +47,8 @@ type Agent struct {
 	// AllPrograms sends every running program while the owner has the full
 	// list open on the website; nil: off.
 	AllPrograms func(*api.Client) FixRunner
+	// Apps sends the installed apps and their sizes (package apps); nil: off.
+	Apps func(*api.Client) FixRunner
 
 	started time.Time
 }
@@ -156,6 +158,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.AllPrograms != nil {
 		start("all-programs", a.AllPrograms(client).Run, ctx)
+	}
+	if a.Apps != nil {
+		start("apps", a.Apps(client).Run, ctx)
 	}
 	if a.Updates != nil {
 		if u := a.Updates(); u != nil {

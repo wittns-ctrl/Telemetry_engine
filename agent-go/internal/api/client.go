@@ -303,6 +303,11 @@ func (c *Client) SendAllProcesses(ctx context.Context, list []models.Process) er
 	return c.do(ctx, http.MethodPost, "/api/v1/agent/processes", nil, models.FullProcessList{Processes: list}, nil, "", http.StatusNoContent, nil)
 }
 
+// SendInstalledApps sends every installed app with its size.
+func (c *Client) SendInstalledApps(ctx context.Context, list []models.InstalledApp) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/agent/apps", nil, models.InstalledApps{Apps: list}, nil, "", http.StatusNoContent, nil)
+}
+
 // GoodbyeLate sends a goodbye that couldn't go at the time, with when it happened.
 func (c *Client) GoodbyeLate(ctx context.Context, reason string, at time.Time) error {
 	at = at.UTC()

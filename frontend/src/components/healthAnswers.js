@@ -5,6 +5,7 @@
 
 import { GROUPS, valueOf, statusOf, show } from "./readings";
 import { safeAnswer } from "./security";
+import { biggest, named, shortSize } from "./appSizes";
 
 const READINGS = Object.fromEntries(GROUPS.flatMap((g) => g.readings.map((r) => [r.id, r])));
 
@@ -76,7 +77,10 @@ function struggling(s) {
   return { state: "ok", tab: "processes", text: `No. It's using ${list(parts)}.` };
 }
 
-function storage(s) {
+function storage(s, security, apps) {
+  // The biggest apps, when the PC has sent its app list (approved C).
+  const big = biggest(apps, 3);
+  const hasApps = big.length > 0;
   const used = read("disk_used", s);
   const health = read("disk_smart", s);
   const realloc = read("disk_realloc", s);
@@ -93,12 +97,18 @@ function storage(s) {
   }
   if (used.warn) {
     const left = freeText ? `, ${freeText} left` : "";
+    if (hasApps) {
+      const which = big.length === 1 ? `The biggest app is ${named(big[0])}` : `The biggest apps are ${list(big.map(named))}`;
+      return { state: "warn", tab: "storage", apps: true, biggest: big[0].name,
+        text: `Almost full: ${used.shown} used${left}. ${which}. Removing one you don't use would free the most space.` };
+    }
     return { state: "warn", tab: "storage", text: `Almost full: ${used.shown} used${left}. Clearing old files would help.` };
   }
   if (!reported(used) && !reported(health)) return { state: "unknown", tab: "storage", text: "This PC doesn't report its drive." };
   const space = freeText ? `${freeText} free` : `${used.shown} used`;
   const healthy = reported(health) ? ", and the drive reports itself healthy" : "";
-  return { state: "ok", tab: "storage", text: `Yes. ${space}${healthy}.` };
+  const top = hasApps ? ` Biggest app: ${big[0].name}, ${shortSize(big[0].size_mb)}.` : "";
+  return { state: "ok", tab: "storage", apps: hasApps, text: `Yes. ${space}${healthy}.${top}` };
 }
 
 function broken(s) {
@@ -124,7 +134,7 @@ export const QUESTIONS = [
   { id: "safe", question: "Is it safe?", answer: (s, security) => ({ ...safeAnswer(s.security || security), tab: "security" }) },
 ];
 
-/** Every question with its answer for this snapshot. */
-export function answersFor(snapshot, security = null) {
-  return QUESTIONS.map((q) => ({ ...q, ...q.answer(snapshot, security) }));
+/** Every question with its answer for this snapshot (apps: the PC's app list, if any). */
+export function answersFor(snapshot, security = null, apps = null) {
+  return QUESTIONS.map((q) => ({ ...q, ...q.answer(snapshot, security, apps) }));
 }

@@ -12,6 +12,9 @@ import { PausedBanner } from "./PausedBanner";
 import { PageSkeleton } from "./PageSkeleton";
 import { ProgramsCard } from "./ProgramsCard";
 import { HealthSummary } from "./HealthSummary";
+import { fetchApps } from "../services/api";
+import { onFeed } from "../services/feed";
+import { openDeviceAt } from "../services/deviceIntent";
 import { SecurityCard } from "./SecurityCard";
 import { DailyReportCard } from "./DailyReportCard";
 import { IncidentCard } from "./IncidentCard";
@@ -331,6 +334,18 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
   );
   // The PC stopped reporting (agent stopped, shut down, offline): option A.
   const pc = usePcState(data.device, data.snapshot?.timestamp);
+  // Its installed apps, for "Is my storage OK?" (approved C); refetched when
+  // the PC sends a new list.
+  const appsDeviceId = data.device?.id;
+  const [apps, setApps] = useState(null);
+  useEffect(() => {
+    if (!appsDeviceId) return undefined;
+    let cancelled = false;
+    const load = () => fetchApps(appsDeviceId).then((r) => !cancelled && setApps(r.apps || [])).catch(() => {});
+    load();
+    const off = onFeed((msg) => { if (msg.type === "apps" && msg.device_id === appsDeviceId) load(); });
+    return () => { cancelled = true; off(); };
+  }, [appsDeviceId]);
 
 
   const group = GROUPS.find((g) => g.id === tab) || null;
@@ -390,7 +405,11 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
         <div className="row ac wrap">{status}</div>
         <PausedBanner state={pc} />
         <div className={pc.paused ? "paused-zone" : undefined}>
-          <HealthSummary snapshot={snapshot} security={security} alerts={alerts} onOpenTab={setTab} onOpenAlerts={() => onNavigate?.("alerts")} />
+          <HealthSummary
+            snapshot={snapshot} security={security} alerts={alerts} apps={apps}
+            onOpenTab={setTab} onOpenAlerts={() => onNavigate?.("alerts")}
+            onSeeApps={onNavigate ? () => { openDeviceAt(device.id, "storage"); onNavigate("devices"); } : undefined}
+          />
         </div>
         <IncidentCard device={device} onSeeReadings={() => setTab("cpu")} />
         <DailyReportCard device={device} />
