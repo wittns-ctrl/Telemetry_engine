@@ -71,18 +71,51 @@ func (c *cached[T]) get(read func() (T, bool)) T {
 
 // ------------------------------------------------------------------ CPU clock
 
-type win32Processor struct{ CurrentClockSpeed uint32 }
+type win32Processor struct {
+	CurrentClockSpeed uint32
+	MaxClockSpeed     uint32
+}
 
-var clock = cached[float64]{ttl: 15 * time.Second}
+// "% Processor Performance": how fast the processor runs now as a share of
+// its rated speed (over 100 while boosting). Task Manager's "Speed" is the
+// rated speed times this. Win32_Processor.CurrentClockSpeed can't be used on
+// its own: on most current Intel and AMD chips it stays at the rated speed.
+type processorPerformance struct{ PercentProcessorPerformance uint64 }
+
+var (
+	clock = cached[float64]{ttl: 5 * time.Second}
+	rated = cached[win32Processor]{ttl: time.Hour}
+)
 
 func currentMHz(ctx context.Context) float64 {
 	return clock.get(func() (float64, bool) {
-		var rows []win32Processor
-		if err := wmiQuery(ctx, "SELECT CurrentClockSpeed FROM Win32_Processor", &rows, ""); err != nil || len(rows) == 0 {
-			return 0, false
+		chip := rated.get(func() (win32Processor, bool) {
+			var rows []win32Processor
+			if err := wmiQuery(ctx, "SELECT CurrentClockSpeed, MaxClockSpeed FROM Win32_Processor", &rows, ""); err != nil || len(rows) == 0 {
+				return win32Processor{}, false
+			}
+			return rows[0], true
+		})
+		var perf []processorPerformance
+		err := wmiQuery(ctx, "SELECT PercentProcessorPerformance FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'", &perf, "")
+		if mhz := liveMHz(float64(chip.MaxClockSpeed), perf, err); mhz > 0 {
+			return mhz, true
 		}
-		return float64(rows[0].CurrentClockSpeed), true
+		return float64(chip.CurrentClockSpeed), chip.CurrentClockSpeed > 0
 	})
+}
+
+// liveMHz: the rated speed scaled by "% Processor Performance", or 0 when
+// either is missing or the result is implausible (over 3x the rated speed).
+func liveMHz(ratedMHz float64, perf []processorPerformance, err error) float64 {
+	if err != nil || len(perf) == 0 || ratedMHz <= 0 || perf[0].PercentProcessorPerformance == 0 {
+		return 0
+	}
+	mhz := ratedMHz * float64(perf[0].PercentProcessorPerformance) / 100
+	if mhz > 3*ratedMHz {
+		return 0
+	}
+	return mhz
 }
 
 // ------------------------------------------------------------------ system counts
