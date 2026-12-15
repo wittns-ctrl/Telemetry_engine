@@ -618,6 +618,11 @@ export async function fetchApps(deviceId) {
   return apiJson(`/api/v1/devices/${encodeURIComponent(deviceId)}/apps`, {}, "Couldn't load the app list");
 }
 
+/** The owner page: totals and every account (404 for anyone not in OWNER_EMAILS). */
+export async function fetchOwnerOverview() {
+  return apiJson("/api/v1/owner/overview", {}, "Couldn't load the accounts");
+}
+
 /** "Check now": ask the PC for a fresh app list (it arrives over the feed as "apps"). */
 export async function checkAppsNow(deviceId) {
   return apiJson(`/api/v1/devices/${encodeURIComponent(deviceId)}/apps/check`, { method: "POST" },

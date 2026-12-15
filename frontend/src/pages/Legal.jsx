@@ -86,7 +86,7 @@ export function PrivacyPage() {
         <li>Your name and email address.</li>
         <li>Your password, stored only as a one-way hash. We never see or store the password itself.</li>
         <li>If you sign in with Google: your Google account ID, name and email address. We do not get your Google password.</li>
-        <li>Whether your email is verified, when your account was created and when you last signed in.</li>
+        <li>Whether your email is verified, when your account was created, when you last signed in, and when you last used the website (only the time, not what you looked at).</li>
       </ul>
       <h3>Your machines and readings</h3>
       <ul>
@@ -96,6 +96,10 @@ export function PrivacyPage() {
           throughput, power, fan speed, voltages, disk health and hardware error counts, each with the time it was taken.
         </li>
         <li>The names of the busiest programs on the machine, with how much processor, memory and disk each one uses.</li>
+        <li>
+          The apps installed on the machine, as Windows lists them in Settings &gt; Apps: each app&apos;s name, publisher,
+          size and install date, sent once a day or when you press &quot;Check now&quot;. Lectio never removes anything.
+        </li>
         <li>
           Programs that use a Windows program&apos;s name but run from an unusual folder, with their location on the
           machine, because that can be a sign of malware.
@@ -137,6 +141,11 @@ export function PrivacyPage() {
         <li>To email you when a machine raises an alert, stops reporting or comes back online. You can turn alert emails off in Settings.</li>
         <li>To generate AI diagnostic reports, fix advice, scripts and daily health checks (see below).</li>
         <li>To keep the service secure, limit abuse and fix problems.</li>
+        <li>
+          To run Lectio: its owner can see a list of accounts with each email address, when it was created and last
+          used, whether it is online now, and how many machines it has, whether they are reporting and which agent
+          version they run. That list never shows your readings, location, apps, alerts or logs.
+        </li>
       </ul>
       <p>
         We process your data because it is needed to provide the service you signed up for, and, for security records,

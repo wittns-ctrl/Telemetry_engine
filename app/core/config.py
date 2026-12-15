@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     ALERT_EMAIL_COOLDOWN_MINUTES: int = 30  # at most one email per device and rule in this time
     # A PC silent this long without saying goodbye raises a "went offline" alert and email (0 = off).
     OFFLINE_ALERT_MINUTES: int = 5
+
+    # The owner page (accounts, who's online): only these signed-in, verified
+    # emails may open it, comma-separated. Empty: nobody. Separate from the
+    # "admin" role, which can also see every PC's data.
+    OWNER_EMAILS: str = ""
     # The email waits longer than the alert, so a short drop (a bad connection)
     # never reaches the inbox; one "stopped reporting" email per PC in
     # OFFLINE_EMAIL_EVERY_HOURS; "back online" only after an outage this long.

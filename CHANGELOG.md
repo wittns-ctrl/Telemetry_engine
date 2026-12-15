@@ -5,6 +5,21 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Server — unreleased
+
+### Added
+- **Owner page** (approved design A + C, without the sign-ups chart): four
+  totals (accounts, online now, PCs reporting, active this week) and every
+  account with its join date, last use, PCs and agent versions, with search,
+  "Online only" and a summary panel. `GET /owner/overview`. Only the verified
+  emails in `OWNER_EMAILS` see it (everyone else, admins included, gets 404);
+  it never shows readings, location, apps, alerts or logs.
+- The website notes when each account last used it (the time only, at most
+  once a minute, `user_activity`); "online" means used in the last 5 minutes.
+  Deleted with the account.
+- Privacy Policy: mentions the last-use time, the owner page and the
+  installed-apps list sent by agent 1.9.0.
+
 ## Agent 1.9.1 — 2026-12-15
 
 ### Changed

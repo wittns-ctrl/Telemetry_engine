@@ -1,4 +1,4 @@
-import { House, Monitor, Bell, ScrollText, LifeBuoy, Radio, ChartSpline, Server, Database, Settings } from "lucide-react";
+import { House, Monitor, Bell, ScrollText, LifeBuoy, Radio, ChartSpline, Server, Database, Settings, Users } from "lucide-react";
 
 // The sidebar, kept short for people who aren't technical: four everyday
 // items, the expert tools folded under "Advanced", and Settings. Ids must
@@ -23,7 +23,10 @@ export const OTHER_ITEMS = [
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
-export const ALL_PAGES = [...MAIN_ITEMS, ...ADVANCED_ITEMS, ...OTHER_ITEMS].filter((i) => i.id !== "alerts");
+// Shown only to accounts the API marks is_owner (OWNER_EMAILS).
+export const OWNER_ITEM = { id: "owner", label: "Owner", icon: Users };
+
+export const ALL_PAGES = [...MAIN_ITEMS, ...ADVANCED_ITEMS, OWNER_ITEM, ...OTHER_ITEMS].filter((i) => i.id !== "alerts");
 
 // One line under each page's title, saying what the page is for.
 export const PAGE_INTROS = {
@@ -32,4 +35,5 @@ export const PAGE_INTROS = {
   analytics: "How your readings have changed over days and weeks.",
   sensors: "Each sensor Lectio reads on your PCs, with its latest value.",
   metrics: "The raw readings stored for your PCs, for experts and developers.",
+  owner: "Everyone's accounts and who's using Lectio. Only you see this page; their PCs' readings stay private.",
 };

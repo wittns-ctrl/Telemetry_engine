@@ -24,6 +24,7 @@ from app.models.rollup import TelemetryRollupDocument
 from app.models.location import LocationHistory
 from app.models.daily_report import DailyReport
 from app.models.installed_apps import InstalledAppsDocument
+from app.models.user_activity import UserActivity
 from app.models.incident import Incident
 from app.models.ai_script import AiScript
 from app.models.log_archive import LogArchive
@@ -43,7 +44,7 @@ from app.core.security import (
     create_ws_ticket, WS_TICKET_SECONDS,
 )
 from app.core.config import settings
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, is_owner
 from app.core.cache import cache, user_key
 from app.services import account_events
 from app.services.email import email_service, send_in_background
@@ -191,6 +192,7 @@ def user_response(user: User) -> UserResponse:
         email_alerts=user.email_alerts,
         fix_level=user.fix_level,
         has_password=bool(user.hashed_password),
+        is_owner=is_owner(user),
     )
 
 
@@ -591,6 +593,7 @@ async def delete_account(
     await LocationHistory.find(LocationHistory.user_id == user_oid).delete()
     await DailyReport.find(DailyReport.user_id == user_oid).delete()
     await InstalledAppsDocument.find(InstalledAppsDocument.user_id == user_oid).delete()
+    await UserActivity.find(UserActivity.user_id == user_oid).delete()
     await Incident.find(Incident.user_id == user_oid).delete()
     await AiScript.find(AiScript.user_id == user_oid).delete()
     alerts = await AnomalyAlertDocument.find(AnomalyAlertDocument.user_id == user_oid).delete()

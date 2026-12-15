@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.security import verify_password
 from app.core.cache import cache, user_key
 from app.models.user import User, TokenData, UserRole
+from app.services.user_activity import note_active
 
 
 async def load_user(user_id: str) -> Optional[User]:
@@ -68,6 +69,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
+    await note_active(user.id)  # for the owner page's "online" (time only)
     return user
 
 async def get_current_user_optional(token: str | None = Depends(oauth2_scheme_optional)) -> User | None:
@@ -103,6 +105,19 @@ def require_role(required_role: UserRole):
 def require_admin():
     """Dependency for admin-only endpoints."""
     return require_role(UserRole.ADMIN)
+
+
+def is_owner(user: User) -> bool:
+    """May this person open the owner page? (settings.OWNER_EMAILS)"""
+    owners = {e.strip().lower() for e in settings.OWNER_EMAILS.split(",") if e.strip()}
+    return bool(owners) and user.email_verified and str(user.email).strip().lower() in owners
+
+
+async def require_owner(current_user: User = Depends(get_current_user)) -> User:
+    """Owner page only. Anyone else gets "not found", as if it didn't exist."""
+    if not is_owner(current_user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    return current_user
 
 
 # Tickets already used to open a socket, with their expiry. In Redis when
