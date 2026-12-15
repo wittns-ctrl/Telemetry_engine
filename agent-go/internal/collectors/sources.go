@@ -182,11 +182,35 @@ func (n *NetworkSource) Collect(ctx context.Context, s *models.Snapshot) error {
 	}
 	n.current = best
 	s.Network.AdapterName = str(truncate(best, 128))
-	s.Network.ReceiveBytesPerS, s.Network.SendBytesPerS = speeds[best][0], speeds[best][1]
-	if mbps := linkSpeedMbps(ctx, best); mbps > 0 {
-		s.Network.LinkSpeedMbps = f64(mbps)
+	link := linkSpeedMbps(ctx, best)
+	if link > 0 {
+		s.Network.LinkSpeedMbps = f64(link)
+	}
+	if rx, tx := speeds[best][0], speeds[best][1]; plausibleTraffic(rx, tx, link) {
+		s.Network.ReceiveBytesPerS, s.Network.SendBytesPerS = rx, tx
 	}
 	return nil
+}
+
+// maxTrafficMbps: no PC adapter moves more than this; used when the link
+// speed is unknown.
+const maxTrafficMbps = 100_000
+
+// plausibleTraffic: false when download plus upload is faster than the
+// adapter's link allows (with 10% slack), which only happens when a
+// measurement went wrong. Such a reading is left out rather than sent.
+func plausibleTraffic(rx, tx *float64, linkMbps float64) bool {
+	total := 0.0
+	for _, v := range []*float64{rx, tx} {
+		if v != nil {
+			total += *v
+		}
+	}
+	limit := float64(maxTrafficMbps)
+	if linkMbps > 0 {
+		limit = linkMbps * 1.1
+	}
+	return total*8/1e6 <= limit
 }
 
 func skipAdapter(name string) bool {

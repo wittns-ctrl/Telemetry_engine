@@ -97,7 +97,11 @@ func (r *rate) next(value uint64, at time.Time) *float64 {
 	if !r.primed || value < r.last {
 		return nil
 	}
-	secs := at.Sub(r.at).Seconds()
+	// The longer of the two clocks: Go's monotonic clock can leave out the
+	// time Windows spent asleep (Modern Standby), while the counters keep
+	// counting what other programs downloaded meanwhile. Dividing hours of
+	// traffic by a few seconds gave impossible speeds after a wake-up.
+	secs := max(at.Sub(r.at).Seconds(), at.Round(0).Sub(r.at.Round(0)).Seconds())
 	if secs <= 0 {
 		return nil
 	}

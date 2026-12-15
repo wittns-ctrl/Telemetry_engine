@@ -5,6 +5,20 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent — unreleased
+
+### Fixed
+- **Processor speed is the live speed.** It used to always show the rated
+  speed (1.70 GHz on a test laptop), because Windows' `CurrentClockSpeed`
+  doesn't change on most current chips. The agent now scales the rated speed
+  by Windows' "% Processor Performance" counter, as Task Manager does, and
+  reads it every 5 seconds instead of every 15.
+- **No impossible network speeds after sleep.** After Modern Standby the
+  traffic downloaded meanwhile was divided by only the few seconds the agent
+  was awake, giving readings like 4,188 Mbps on a 1,201 Mbps Wi-Fi link. Rates
+  now use the longer of the wall-clock and monotonic gaps, and any reading
+  faster than the adapter's link allows is left out.
+
 ## Server — unreleased
 
 ### Added

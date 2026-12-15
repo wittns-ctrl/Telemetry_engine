@@ -142,3 +142,37 @@ func TestRates(t *testing.T) {
 		t.Fatal("counter reset should give no rate")
 	}
 }
+
+// Readings stamped without Go's monotonic clock (as after a wake from sleep,
+// when only the wall clock shows the time that passed) still give the rate
+// over the whole gap.
+func TestRateUsesWallClockGap(t *testing.T) {
+	var r rate
+	t0 := time.Now().Round(0)
+	r.next(0, t0)
+	if v := r.next(3_600_000, t0.Add(time.Hour)); v == nil || *v != 1000 {
+		t.Fatalf("rate %v, want 1000 bytes/s over the hour", v)
+	}
+}
+
+func TestPlausibleTraffic(t *testing.T) {
+	mbps := func(v float64) *float64 { b := v * 1e6 / 8; return &b }
+	cases := []struct {
+		name   string
+		rx, tx *float64
+		link   float64
+		want   bool
+	}{
+		{"quiet", mbps(0.3), mbps(0.2), 1201, true},
+		{"full link", mbps(900), mbps(300), 1201, true},
+		{"faster than the link", mbps(4000), mbps(188), 1201, false},
+		{"no link speed, normal", mbps(500), nil, 0, true},
+		{"no link speed, impossible", mbps(200_000), nil, 0, false},
+		{"no rates yet", nil, nil, 1201, true},
+	}
+	for _, c := range cases {
+		if got := plausibleTraffic(c.rx, c.tx, c.link); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
