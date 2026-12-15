@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LogOut, ChevronLeft, ChevronRight, ChevronDown, Menu, SlidersHorizontal, X } from 'lucide-react';
 import { LectioMark } from './LectioMark';
 import { initialsFor } from './format';
-import { MAIN_ITEMS, ADVANCED_ITEMS, OTHER_ITEMS } from './navItems';
+import { MAIN_ITEMS, ADVANCED_ITEMS, OTHER_ITEMS, OWNER_ITEM } from './navItems';
 
 const ADVANCED_KEY = 'lectio-advanced-open';
 const loadAdvanced = () => {
@@ -152,7 +152,7 @@ export const Sidebar = ({ activeNav = 'dashboard', setActiveNav, onLogout, user,
         </div>
       </nav>
 
-      <nav className="nav nav-other" aria-label="Settings">{OTHER_ITEMS.map(item)}</nav>
+      <nav className="nav nav-other" aria-label="Settings">{(user?.is_owner ? [OWNER_ITEM, ...OTHER_ITEMS] : OTHER_ITEMS).map(item)}</nav>
 
       <div className="acct">
         <h2 className="cap">User account</h2>

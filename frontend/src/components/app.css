@@ -852,6 +852,36 @@
   .apps-bar i { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
   .apps-none { text-align: left !important; color: var(--ink-500); }
   .apps-all { align-self: center; height: calc(15 * var(--u)); min-height: 32px; border-color: var(--ink-200); border-radius: 999px; padding: 0 calc(8 * var(--u)); font-weight: 500; }
+  /* Owner page (approved A + C, no sign-ups chart): only OWNER_EMAILS see it. */
+  .own { display: flex; flex-direction: column; gap: calc(8 * var(--u)); }
+  .own-up { color: #1c7a2e; font-weight: 500; }
+  .own-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: calc(8 * var(--u)); align-items: start; }
+  .own-card { display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(11 * var(--u)); }
+  .own-tools { display: flex; gap: calc(4 * var(--u)); flex-wrap: wrap; }
+  .own-toggle { height: calc(17 * var(--u)); min-height: 34px; padding: 0 calc(8 * var(--u)); border: 1px solid var(--ink-200); border-radius: 999px; background: #fff; font: inherit; font-size: var(--fs-2); font-weight: 500; color: var(--ink); cursor: pointer; }
+  .own-toggle.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .own-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-2); }
+  .own-table th { padding: 6px 6px; text-align: left; font-weight: 500; color: var(--ink-500); }
+  .own-table td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .own-table th:nth-child(2), .own-table td:nth-child(2) { width: 17%; }
+  .own-table th:nth-child(3), .own-table td:nth-child(3) { width: 20%; }
+  .own-table th:nth-child(4), .own-table td:nth-child(4) { width: 9%; text-align: right; }
+  .own-table tbody tr { cursor: pointer; }
+  .own-table tbody tr:hover { background: var(--tile); }
+  .own-table tbody tr.sel { background: var(--ink-100); }
+  .own-pick { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .own-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .own-dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ink-200); vertical-align: middle; }
+  .own-pick .own-dot { margin-right: 0; }
+  .own-dot.on { background: var(--green); }
+  .own-muted { margin: 0; font-size: var(--fs-1); color: var(--ink-500); }
+  .own-detail h2 { margin: 0; font-size: var(--fs-4); font-weight: 600; overflow-wrap: anywhere; }
+  .own-detail dl { display: grid; gap: 3px; margin: 0; }
+  .own-detail dt { margin-top: 6px; font-size: var(--fs-1); color: var(--ink-500); }
+  .own-detail dd { margin: 0; font-size: var(--fs-2); }
+  .own-private { padding-top: 8px; border-top: 1px solid var(--line); }
+  @media (max-width: 900px) { .own-grid { grid-template-columns: minmax(0, 1fr); } }
+
   /* Home: "How to remove an app" under the storage answer (approved C). */
   .hs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .hs-how { margin: 8px 0 0; padding: calc(5 * var(--u)) calc(7 * var(--u)); border-radius: calc(5 * var(--u)); background: var(--tile); font-size: var(--fs-1); line-height: 1.6; color: var(--ink-600); }

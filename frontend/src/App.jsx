@@ -23,6 +23,7 @@ const HelpView = named(() => import('./components/HelpView'), 'HelpView');
 const SettingsView = named(() => import('./components/SettingsView'), 'SettingsView');
 const DevicesView = named(() => import('./components/DevicesView'), 'DevicesView');
 const ActivityView = named(() => import('./components/ActivityView'), 'ActivityView');
+const OwnerView = named(() => import('./components/OwnerView'), 'OwnerView');
 import { AuthPage } from './components/AuthPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { AlertPopup } from './components/AlertPopup';
@@ -263,6 +264,8 @@ function App() {
                 {activeNav === 'sensors' && <SensorsView onNavigate={goTo} />}
 
                 {activeNav === 'help' && <HelpView onNavigate={goTo} />}
+
+                {activeNav === 'owner' && user?.is_owner && <OwnerView />}
 
                 {activeNav === 'settings' && (
                   <SettingsView

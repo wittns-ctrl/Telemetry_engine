@@ -107,6 +107,8 @@ class UserResponse(BaseModel):
     fix_level: FixLevel = FixLevel.STANDARD
     # False for accounts that only sign in with Google.
     has_password: bool = False
+    # May open the owner page (OWNER_EMAILS).
+    is_owner: bool = False
 
 
 class UserUpdate(BaseModel):
