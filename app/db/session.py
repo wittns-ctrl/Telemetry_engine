@@ -24,6 +24,7 @@ from app.models.fix import FixRequest
 from app.models.rollup import TelemetryRollupDocument
 from app.models.location import LocationHistory
 from app.models.daily_report import DailyReport
+from app.models.installed_apps import InstalledAppsDocument
 from app.models.incident import Incident
 from app.models.ai_script import AiScript
 from app.models.removed_device import RemovedDevice
@@ -50,6 +51,7 @@ DOCUMENT_MODELS = [
     AiScript,
     RemovedDevice,
     LogArchive,
+    InstalledAppsDocument,
 ]
 
 

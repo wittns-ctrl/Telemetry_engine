@@ -5,6 +5,26 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.9.0 — unreleased (deploy the API first)
+
+### Added
+- **Apps using the most space.** The agent sends every installed app with the
+  size Windows records for it (what Settings > Apps shows: no hidden parts or
+  updates), a minute after it starts and then once a day, and within seconds
+  of "Check now" on the website. Names, publishers, sizes and install dates
+  only; nothing is removed.
+
+## Server — unreleased
+
+### Added
+- **My PCs → Storage tab** (approved design A): the PC's apps by size, with
+  search, sorting, "Show all" and "Check now". `GET /devices/{id}/apps`,
+  `POST /devices/{id}/apps/check`, `POST /agent/apps`; the latest list is kept
+  per PC (`installed_apps`) and deleted with the PC or the account.
+- **Home → "Is my storage OK?"** (approved design C) names the biggest apps
+  when the drive is nearly full (the biggest one otherwise), with "See all
+  apps" and "How to remove an app".
+
 ## Server — 2026-12-07
 
 ### Changed

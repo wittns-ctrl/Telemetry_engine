@@ -23,6 +23,8 @@ import { PageSkeleton } from "./PageSkeleton";
 import { Card, Head, Chip, Ico, Empty, LineGraph, Tabs } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FixHistory } from "./fixes";
+import { AppsCard } from "./AppsCard";
+import { clearDeviceIntent, peekDeviceIntent } from "../services/deviceIntent";
 import { alertWords, sortAlerts } from "./alertWords";
 import { cx, fmt, timeAgo } from "./format";
 import { TITLES, securityLevel, toneOf } from "./security";
@@ -316,7 +318,8 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
   const [devices, setDevices] = useState(() => peek("devices")?.devices || []);
   const [loadingDevices, setLoadingDevices] = useState(() => !peek("devices"));
   const [error, setError] = useState(null);
-  const [selectedId, setSelectedId] = useState(() => peek("devices")?.devices?.[0]?.id || null);
+  // "See all apps" on Home opens a given PC at its Storage tab.
+  const [selectedId, setSelectedId] = useState(() => peekDeviceIntent()?.id || peek("devices")?.devices?.[0]?.id || null);
   const [showAdd, setShowAdd] = useState(false);
 
   const [snapshot, setSnapshot] = useState(() => (selectedId ? peek(`latest:${selectedId}`) || null : null));
@@ -327,7 +330,8 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
 
   // Fixes: this PC's history (the Fixes tab), and the fix being undone or
   // cancelled. Alerts themselves are handled in the alerts window.
-  const [view, setView] = useState("readings");
+  const [view, setView] = useState(() => peekDeviceIntent()?.view || "readings");
+  useEffect(() => clearDeviceIntent(), []);
   const [fixes, setFixes] = useState([]);
   const [fixesLoading, setFixesLoading] = useState(false);
   const [fixesError, setFixesError] = useState(null);
@@ -671,6 +675,7 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
               onChange={setView}
               items={[
                 { id: "readings", label: "Readings", icon: ChartLine },
+                { id: "storage", label: "Storage", icon: HardDrive },
                 { id: "fixes", label: "Fixes", icon: Wrench, count: fixes.length || undefined },
               ]}
             />
@@ -679,7 +684,9 @@ export function DevicesView({ onOpenAlerts, onOpenAlert }) {
 
           {showAdd && <AddDevice onRefresh={loadDevices} />}
 
-          {view === "fixes" && selected ? (
+          {view === "storage" && selected ? (
+            <AppsCard device={selected} paused={pc.paused} />
+          ) : view === "fixes" && selected ? (
             <FixHistory
               fixes={fixes}
               pc={selected.device_name}

@@ -825,6 +825,36 @@
   .proc-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
   .proc-none { text-align: left !important; color: var(--ink-400); }
   .proc-note { margin: 0; font-size: var(--fs-1); color: var(--ink-400); }
+  /* Apps using the most space (My PCs → Storage, approved A). */
+  .apps-card { display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(11 * var(--u)); }
+  .apps-head { display: flex; align-items: flex-start; gap: calc(6 * var(--u)); flex-wrap: wrap; }
+  .apps-head h2 { margin: 0 0 2px; font-size: var(--fs-5); font-weight: 600; }
+  .apps-head .bk:disabled { opacity: 0.55; cursor: default; }
+  .apps-msg { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-1); color: var(--ink-500); }
+  .apps-msg svg { width: 14px; height: 14px; }
+  .apps-tools { display: flex; gap: calc(4 * var(--u)); flex-wrap: wrap; }
+  .apps-search { flex: 1; min-width: 150px; height: calc(17 * var(--u)); min-height: 34px; padding: 0 calc(7 * var(--u)); border: 1px solid var(--ink-200); border-radius: 999px; background: #fff; font: inherit; font-size: var(--fs-2); color: var(--ink); }
+  .apps-search::placeholder { color: var(--ink-400); }
+  .apps-sort { height: calc(17 * var(--u)); min-height: 34px; padding: 0 calc(6 * var(--u)); border: 1px solid var(--ink-200); border-radius: 999px; background: #fff; font: inherit; font-size: var(--fs-2); color: var(--ink); cursor: pointer; }
+  .apps-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-2); }
+  .apps-table th { padding: 6px 4px; text-align: right; font-weight: 500; color: var(--ink-500); }
+  .apps-table td { padding: 9px 4px; border-top: 1px solid var(--line); text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .apps-table th:first-child, .apps-table td:first-child { width: 36px; padding-left: 0; }
+  .apps-table th:nth-child(2), .apps-table td:nth-child(2) { text-align: left; padding-left: 8px; }
+  .apps-table th:nth-child(3), .apps-table td:nth-child(3) { width: 22%; }
+  .apps-table th:nth-child(4), .apps-table td:nth-child(4) { width: 23%; }
+  .apps-table td .sub { display: block; }
+  .apps-ico { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: #fff; }
+  .apps-ico.none { background: var(--ink-100); color: var(--ink-500); }
+  .apps-ico svg { width: 15px; height: 15px; }
+  .apps-name { display: block; overflow-wrap: anywhere; }
+  .apps-bar { display: block; height: 6px; margin-top: 5px; border-radius: 999px; background: var(--ink-100); overflow: hidden; }
+  .apps-bar i { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
+  .apps-none { text-align: left !important; color: var(--ink-500); }
+  .apps-all { align-self: center; height: calc(15 * var(--u)); min-height: 32px; border-color: var(--ink-200); border-radius: 999px; padding: 0 calc(8 * var(--u)); font-weight: 500; }
+  /* Home: "How to remove an app" under the storage answer (approved C). */
+  .hs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .hs-how { margin: 8px 0 0; padding: calc(5 * var(--u)) calc(7 * var(--u)); border-radius: calc(5 * var(--u)); background: var(--tile); font-size: var(--fs-1); line-height: 1.6; color: var(--ink-600); }
 
   /* Alert pop-up: the confirmation card, wider, with the fix options inside. */
   .cf.ap { position: relative; width: min(100%, 440px); }

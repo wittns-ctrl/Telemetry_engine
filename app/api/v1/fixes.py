@@ -47,6 +47,7 @@ from app.models.telemetry import Device
 from app.models.user import FixLevel, User
 from app.services import account_events, activity
 from app.services.pc_status import status_of
+from app.api.v1.apps import apps_check_wanted
 from app.api.v1.processes import full_list_wanted
 from app.services.fix_advisor import fix_advisor
 
@@ -137,6 +138,8 @@ class AgentSettings(BaseModel):
     fix_level: str = "standard"
     # Someone opened "Show all programs": send every running program (1.7.0+).
     full_processes: bool = False
+    # Someone pressed "Check now" on the app-size list: send it (1.9.0+).
+    apps_check: bool = False
 
 
 class AgentNext(BaseModel):
@@ -486,7 +489,8 @@ async def agent_next(
         location_enabled=bool(before and before.get("location_enabled")),
         ai_scripts_enabled=bool(before and before.get("ai_scripts_enabled")),
         fix_level=(owner.fix_level.value if owner else FixLevel.SUGGEST.value),
-        full_processes=await full_list_wanted(device.id))
+        full_processes=await full_list_wanted(device.id),
+        apps_check=await apps_check_wanted(device.id))
 
     await _expire_stale(device.id)
     req = await FixRequest.find(

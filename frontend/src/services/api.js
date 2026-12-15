@@ -609,6 +609,21 @@ export async function watchPrograms(deviceId) {
     "Couldn't ask the PC for its programs");
 }
 
+/**
+ * The PC's installed apps with the space each takes ("Apps using the most
+ * space"): { apps, checked_at, checking }. The PC sends a fresh list once a
+ * day; checked_at is null until the first one arrives.
+ */
+export async function fetchApps(deviceId) {
+  return apiJson(`/api/v1/devices/${encodeURIComponent(deviceId)}/apps`, {}, "Couldn't load the app list");
+}
+
+/** "Check now": ask the PC for a fresh app list (it arrives over the feed as "apps"). */
+export async function checkAppsNow(deviceId) {
+  return apiJson(`/api/v1/devices/${encodeURIComponent(deviceId)}/apps/check`, { method: "POST" },
+    "Couldn't ask the PC for its apps");
+}
+
 /** Alerts of the last 7 days, open and stopped, newest first. */
 export async function fetchRecentAlerts() {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
