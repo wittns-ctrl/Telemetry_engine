@@ -5,7 +5,7 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Agent 1.9.1 — unreleased
+## Agent 1.9.1 — 2026-12-15
 
 ### Changed
 - **Updates on slow or patchy connections.** The download of a new version
