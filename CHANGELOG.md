@@ -5,6 +5,18 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Agent 1.9.1 — unreleased
+
+### Changed
+- **Updates on slow or patchy connections.** The download of a new version
+  no longer has a 10-minute limit (a PC on a slow connection never finished
+  it); it stops only if nothing arrives for 3 minutes, and keeps what it has
+  so the next try carries on from there instead of starting again.
+- **A failed update check is tried again after 30 minutes**, not 6 hours
+  (a PC that was asleep or offline at check time waited all day).
+- Agents before 1.9.1 still update the old way, so a PC with a very slow
+  connection may need 1.9.1 installed by hand once.
+
 ## Agent 1.9.0 — 2026-12-15 (deploy the API first)
 
 ### Added
