@@ -46,21 +46,23 @@ type fakeGitHub struct {
 }
 
 func (f *fakeGitHub) server(t *testing.T) *httptest.Server {
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/releases/latest/download/"+Asset:
-			w.Header().Set("Location", "https://example.invalid/r/releases/download/agent-v"+f.latest+"/"+Asset)
-			w.WriteHeader(http.StatusFound)
-		case strings.HasSuffix(r.URL.Path, "/agent-v"+f.latest+"/"+SigAsset):
-			_, _ = w.Write(f.sig)
-		case strings.HasSuffix(r.URL.Path, "/agent-v"+f.latest+"/"+Asset):
-			_, _ = w.Write(f.exe)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+	s := httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(s.Close)
 	return s
+}
+
+func (f *fakeGitHub) handle(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.URL.Path == "/releases/latest/download/"+Asset:
+		w.Header().Set("Location", "https://example.invalid/r/releases/download/agent-v"+f.latest+"/"+Asset)
+		w.WriteHeader(http.StatusFound)
+	case strings.HasSuffix(r.URL.Path, "/agent-v"+f.latest+"/"+SigAsset):
+		_, _ = w.Write(f.sig)
+	case strings.HasSuffix(r.URL.Path, "/agent-v"+f.latest+"/"+Asset):
+		_, _ = w.Write(f.exe)
+	default:
+		http.NotFound(w, r)
+	}
 }
 
 func signedRelease(t *testing.T, key ed25519.PrivateKey, version string, exe []byte) *fakeGitHub {

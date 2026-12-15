@@ -7,6 +7,11 @@
 // file (SHA-256). Only then does it download lectio-agent.exe, check its
 // SHA-256, hand it to Install (which swaps it in) and call Restart.
 //
+// Slow or patchy connections are expected: the download has no overall time
+// limit, only a stall limit (no data for a few minutes), and what has arrived
+// is kept in the update folder so the next try carries on from there. A
+// failed check is tried again after half an hour, not after the full 6 hours.
+//
 // Nothing unsigned, tampered with, or older than the running version is ever
 // installed, even if GitHub, the website or the release page were taken
 // over: the private key never leaves the publisher's PC.
@@ -23,12 +28,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -42,6 +49,9 @@ const (
 	maxSigBytes  = 4 << 10
 	DefaultEvery = 6 * time.Hour
 	DefaultFirst = 3 * time.Minute
+	DefaultRetry = 30 * time.Minute // after a failed check
+	DefaultStall = 3 * time.Minute  // give up a download that sends nothing for this long
+	smallTimeout = 2 * time.Minute  // the latest-version lookup and the signature file
 )
 
 // Signed is the content of lectio-agent.exe.sig.
@@ -133,6 +143,8 @@ type Checker struct {
 	Log     *slog.Logger
 	Every   time.Duration // default 6 h
 	First   time.Duration // first check after start, default 3 min
+	Retry   time.Duration // after a failed check, default 30 min
+	Stall   time.Duration // a download that sends nothing for this long is dropped (and resumed later), default 3 min
 }
 
 func (c *Checker) repo() string {
@@ -146,7 +158,24 @@ func (c *Checker) client() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: 10 * time.Minute}
+	// No overall timeout: a slow connection may need hours for the program.
+	// Connecting, the TLS handshake and the first response byte are bounded;
+	// the body is guarded by the stall limit instead (see download).
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   30 * time.Second,
+		ResponseHeaderTimeout: time.Minute,
+		ForceAttemptHTTP2:     true,
+		IdleConnTimeout:       90 * time.Second,
+	}}
+}
+
+func (c *Checker) stall() time.Duration {
+	if c.Stall > 0 {
+		return c.Stall
+	}
+	return DefaultStall
 }
 
 // Run checks after First, then every Every, until ctx ends or an update is installed.
@@ -159,6 +188,10 @@ func (c *Checker) Run(ctx context.Context) {
 	if every <= 0 {
 		every = DefaultEvery
 	}
+	retry := c.Retry
+	if retry <= 0 {
+		retry = DefaultRetry
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -166,9 +199,6 @@ func (c *Checker) Run(ctx context.Context) {
 		case <-time.After(wait):
 		}
 		installed, err := c.CheckOnce(ctx)
-		if err != nil && !errors.Is(err, context.Canceled) {
-			c.Log.Warn("update check failed; will try again later", "error", err)
-		}
 		if installed {
 			if c.Restart != nil {
 				c.Restart()
@@ -176,11 +206,17 @@ func (c *Checker) Run(ctx context.Context) {
 			return
 		}
 		wait = every
+		if err != nil && ctx.Err() == nil {
+			wait = retry // offline, asleep or a dropped download: try again soon
+			c.Log.Warn("update check failed; will try again", "error", err, "in", retry.String())
+		}
 	}
 }
 
 // Latest asks GitHub which version the latest-release download points at.
 func (c *Checker) Latest(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, smallTimeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, c.repo()+"/releases/latest/download/"+Asset, nil)
 	if err != nil {
 		return "", err
@@ -216,7 +252,9 @@ func (c *Checker) CheckOnce(ctx context.Context) (installed bool, err error) {
 	}
 	base := fmt.Sprintf("%s/releases/download/agent-v%s/", c.repo(), latest)
 
-	raw, err := c.get(ctx, base+SigAsset, maxSigBytes)
+	sigCtx, cancel := context.WithTimeout(ctx, smallTimeout)
+	raw, err := c.get(sigCtx, base+SigAsset, maxSigBytes)
+	cancel()
 	if err != nil {
 		return false, fmt.Errorf("fetching the signature of %s: %w", latest, err)
 	}
@@ -228,20 +266,26 @@ func (c *Checker) CheckOnce(ctx context.Context) (installed bool, err error) {
 		return false, fmt.Errorf("refusing %s: %w", latest, err)
 	}
 
-	exe, err := c.get(ctx, base+Asset, maxExeBytes)
-	if err != nil {
-		return false, fmt.Errorf("downloading %s: %w", latest, err)
-	}
-	sum := sha256.Sum256(exe)
-	if !strings.EqualFold(hex.EncodeToString(sum[:]), signed.SHA256) {
-		return false, fmt.Errorf("refusing %s: the downloaded file doesn't match its signature", latest)
-	}
-
 	if err := os.MkdirAll(c.Dir, 0o700); err != nil {
 		return false, err
 	}
 	path := filepath.Join(c.Dir, "lectio-agent-"+latest+".exe")
-	if err := os.WriteFile(path, exe, 0o700); err != nil {
+	part := path + ".part"
+	removeOtherParts(c.Dir, part)
+	if err := c.download(ctx, base+Asset, part); err != nil {
+		return false, fmt.Errorf("downloading %s: %w", latest, err)
+	}
+	exe, err := os.ReadFile(part)
+	if err != nil {
+		return false, err
+	}
+	sum := sha256.Sum256(exe)
+	if !strings.EqualFold(hex.EncodeToString(sum[:]), signed.SHA256) {
+		_ = os.Remove(part) // start again from nothing next time
+		return false, fmt.Errorf("refusing %s: the downloaded file doesn't match its signature", latest)
+	}
+	_ = os.Remove(path)
+	if err := os.Rename(part, path); err != nil {
 		return false, err
 	}
 	c.Log.Info("installing agent update", "from", c.Version, "to", latest)
@@ -275,6 +319,95 @@ func (c *Checker) get(ctx context.Context, url string, limit int64) ([]byte, err
 		return nil, errors.New("file is larger than expected")
 	}
 	return data, nil
+}
+
+// download fetches url into part, carrying on from whatever part already
+// holds (an earlier, interrupted try). It has no overall time limit; it gives
+// up only when no data arrives for the stall limit, keeping what it has.
+func (c *Checker) download(ctx context.Context, url, part string) error {
+	have := int64(0)
+	if fi, err := os.Stat(part); err == nil {
+		have = fi.Size()
+	}
+	if have > maxExeBytes {
+		_ = os.Remove(part)
+		have = 0
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var stalled atomic.Bool
+	watchdog := time.AfterFunc(c.stall(), func() { stalled.Store(true); cancel() })
+	defer watchdog.Stop()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	if have > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+	}
+	resp, err := c.client().Do(req)
+	if err != nil {
+		if stalled.Load() {
+			return errors.New("no data arrived for " + c.stall().String())
+		}
+		return err
+	}
+	defer resp.Body.Close()
+
+	flags := os.O_CREATE | os.O_WRONLY
+	switch {
+	case have > 0 && resp.StatusCode == http.StatusPartialContent:
+		flags |= os.O_APPEND
+	case resp.StatusCode == http.StatusOK:
+		flags |= os.O_TRUNC // the server sent the whole file: start over
+		have = 0
+	case have > 0 && resp.StatusCode == http.StatusRequestedRangeNotSatisfiable:
+		return nil // already complete; the hash check decides
+	default:
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	f, err := os.OpenFile(part, flags, 0o700)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	buf := make([]byte, 32<<10)
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			watchdog.Reset(c.stall())
+			if have += int64(n); have > maxExeBytes {
+				f.Close()
+				_ = os.Remove(part)
+				return errors.New("file is larger than expected")
+			}
+			if _, err := f.Write(buf[:n]); err != nil {
+				return err
+			}
+		}
+		if rerr == io.EOF {
+			return nil
+		}
+		if rerr != nil {
+			if stalled.Load() {
+				return fmt.Errorf("no data arrived for %s (kept %d bytes to carry on from)", c.stall(), have)
+			}
+			return rerr
+		}
+	}
+}
+
+// removeOtherParts deletes half-downloaded files of other versions.
+func removeOtherParts(dir, keep string) {
+	old, _ := filepath.Glob(filepath.Join(dir, "*.part"))
+	for _, p := range old {
+		if p != keep {
+			_ = os.Remove(p)
+		}
+	}
 }
 
 // ------------------------------------------------------------------ "you were updated"
