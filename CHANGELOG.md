@@ -5,7 +5,7 @@ from `main`; the Windows agent is versioned and released on GitHub.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Agent — unreleased
+## Agent 1.9.2 — 2026-12-16
 
 ### Fixed
 - **Processor speed is the live speed.** It used to always show the rated
