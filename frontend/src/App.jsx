@@ -31,12 +31,14 @@ import { AlertsModal } from './components/AlertsModal';
 import { onFeed } from './services/feed';
 import { ConnectionStrip } from './components/ConnectionStrip';
 import { UpdateNotice } from './components/UpdateNotice';
+import { BillingBanner } from './components/BillingBanner';
+import { BILLING_CHANGED_EVENT, setAccountPaused } from './components/billing';
 import { LogOut, PenLine } from 'lucide-react';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import Landing from './pages/Landing';
-import { PrivacyPage, TermsPage } from './pages/Legal';
+import { PrivacyPage, TermsPage, RefundPage } from './pages/Legal';
 
 import {
   fetchUnreadAlertCount,
@@ -208,6 +210,26 @@ function App() {
     navigate("/signin");
   };
 
+  // Settings > Billing, from the trial card, the paused banner and the PC pages.
+  const [settingsTab, setSettingsTab] = useState(null);
+  const openBilling = useCallback(() => { setSettingsTab({ tab: 'billing', at: Date.now() }); goTo('settings'); }, [goTo]);
+
+  // The PC pages say "paused by the trial" rather than "stopped reporting".
+  setAccountPaused(user?.billing?.state === 'paused');
+
+  // After a checkout, Paddle's webhook takes a few seconds: refresh the account until the plan shows.
+  useEffect(() => {
+    let timers = [];
+    const refresh = () => {
+      timers.forEach(clearTimeout);
+      timers = [2000, 5000, 10000, 20000, 40000].map((ms) => setTimeout(() => {
+        fetchCurrentUser().then((u) => { if (u) setUser(u); }).catch(() => {});
+      }, ms));
+    };
+    window.addEventListener(BILLING_CHANGED_EVENT, refresh);
+    return () => { timers.forEach(clearTimeout); window.removeEventListener(BILLING_CHANGED_EVENT, refresh); };
+  }, []);
+
   const activeItem = ALL_PAGES.find((item) => item.id === activeNav) || MAIN_ITEMS[0];
 
   // Checking the sign-in: the app's outline instead of a blank screen.
@@ -223,6 +245,7 @@ function App() {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/refunds" element={<RefundPage />} />
       <Route path="/" element={!isAuthenticated ? <Landing /> : (
         <div className="ld-frame">
           <Sidebar
@@ -233,6 +256,7 @@ function App() {
             expanded={sidebarExpanded}
             onToggle={toggleSidebar}
             alertsCount={openAlerts}
+            onSubscribe={openBilling}
           />
 
           <div className="panel">
@@ -247,6 +271,7 @@ function App() {
 
             <ConnectionStrip />
             <UpdateNotice />
+            <BillingBanner billing={user?.billing} onSubscribe={openBilling} />
             <main className="page" aria-label={activeItem.label}>
               <Suspense fallback={<PageSkeleton text="Opening the page…" />}>
                 {activeNav === 'dashboard' && <Dashboard onNavigate={goTo} tab={dashboardTab} onTabChange={setDashboardTab} />}
@@ -273,6 +298,7 @@ function App() {
                     onUserUpdated={setUser}
                     onSignedOut={handleConfirmSignOut}
                     onDirtyChange={setSettingsDirty}
+                    openTab={settingsTab}
                   />
                 )}
               </Suspense>

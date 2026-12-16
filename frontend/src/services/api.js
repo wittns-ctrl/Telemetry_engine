@@ -711,3 +711,33 @@ async function fetchSocketTicket() {
     return "";
   }
 }
+
+// ---------------------------------------------------------------------------
+// Billing (Paddle; app/api/v1/billing.py)
+// ---------------------------------------------------------------------------
+
+/** Public: is billing on, the two prices and the Paddle.js token. */
+export async function fetchBillingConfig() {
+  return apiJson("/api/v1/billing/config", { auth: false }, "Couldn't load the prices");
+}
+
+/** The signed-in person's trial or plan, card and receipts. */
+export async function fetchBilling() {
+  return apiJson("/api/v1/billing", {}, "Couldn't load your plan");
+}
+
+/** A link into Paddle's customer portal: "overview", "payment" (change card) or "cancel". */
+export async function openBillingPortal(target = "overview") {
+  return apiJson("/api/v1/billing/portal",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target }) },
+    "Couldn't open Paddle");
+}
+
+export async function switchToYearly() {
+  return apiJson("/api/v1/billing/switch-yearly", { method: "POST" }, "Couldn't switch to yearly");
+}
+
+/** A short-lived link to a receipt's PDF. */
+export async function fetchReceiptPdf(receiptId) {
+  return apiJson(`/api/v1/billing/receipts/${encodeURIComponent(receiptId)}/pdf`, {}, "Couldn't get the receipt");
+}

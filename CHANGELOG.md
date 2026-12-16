@@ -22,6 +22,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Server — unreleased
 
 ### Added
+- **Lectio becomes a subscription (Paddle).** One plan, $5/month or $50/year,
+  up to 3 PCs, with a 14-day free trial and no card needed. Approved designs:
+  pricing page B (monthly and yearly side by side), sidebar trial card B,
+  Settings > Billing A (plan, card, receipts, cancel) and paused banner A.
+  Without a trial or plan the account is read-only: readings sent are
+  accepted but not stored, alerts and offline alerts stop, Lectio AI and fixes
+  answer 402; after 30 days the PCs and their data are removed (the agent is
+  told, as when a PC is removed on the website). Deleting an account cancels
+  its plan at Paddle. Everything is behind `BILLING_ENABLED` (off by default);
+  owners never pay. New Terms section, refund policy page (/refunds) and
+  Privacy Policy lines on Paddle. Paddle checkout allowed in the site's CSP.
 - **Owner page** (approved design A + C, without the sign-ups chart): four
   totals (accounts, online now, PCs reporting, active this week) and every
   account with its join date, last use, PCs and agent versions, with search,

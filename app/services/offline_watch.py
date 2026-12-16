@@ -98,10 +98,13 @@ async def notice_silent(now: datetime) -> list[Incident]:
         "$or": [{"last_seen": window}, {"agent_last_seen": window}],
     }).to_list()
     opened = []
+    from app.services.billing import device_may_report
     for device in candidates:
         hb = heartbeat(device)
         if hb is None or hb >= cutoff or hb < floor:
             continue  # still alive (one of the two signs is fresh)
+        if not await device_may_report(device):
+            continue  # no trial or plan: alerts are paused (app/services/billing.py)
         goodbye = _aware(device.goodbye_at)
         expected = bool(goodbye and goodbye >= hb - GOODBYE_SLACK)
         claimed = await Device.get_pymongo_collection().update_one(

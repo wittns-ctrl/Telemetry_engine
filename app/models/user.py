@@ -5,6 +5,8 @@ from datetime import datetime,timezone
 from typing import Literal, Optional
 from enum import Enum
 
+from app.models.billing import Subscription
+
 
 class UserRole(str, Enum):
     USER = "user"
@@ -43,6 +45,10 @@ class User(Document):
     # Email me when one of my devices raises a warning or critical alert.
     email_alerts: bool = True
     fix_level: FixLevel = FixLevel.STANDARD
+    # The paid plan, from Paddle's webhooks; None while on the free trial.
+    subscription: Optional[Subscription] = None
+    # When the PCs were removed for not paying (UNPAID_DELETE_DAYS), so it's done once.
+    unpaid_data_removed_at: Optional[datetime] = None
     
     # Beanie only reads `Settings` (capital S). These models had a lowercase
     # `settings`, so their indexes were never built and the collections took
@@ -94,6 +100,15 @@ class UserCreate(BaseModel):
         return v
 
 
+class BillingState(BaseModel):
+    """What the website needs on every page: the trial card and the paused banner."""
+    state: Literal["trialing", "active", "past_due", "paused"]
+    trial_ends_at: Optional[datetime] = None
+    days_left: Optional[int] = None        # while on the trial
+    paused_since: Optional[datetime] = None
+    delete_at: Optional[datetime] = None   # when paused: the PCs are removed then
+
+
 class UserResponse(BaseModel):
     id: str
     email: EmailStr
@@ -109,6 +124,8 @@ class UserResponse(BaseModel):
     has_password: bool = False
     # May open the owner page (OWNER_EMAILS).
     is_owner: bool = False
+    # Trial or plan (app/services/billing.py); None when billing is off.
+    billing: Optional[BillingState] = None
 
 
 class UserUpdate(BaseModel):

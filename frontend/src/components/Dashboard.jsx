@@ -23,6 +23,7 @@ import { GROUPS, READING_COUNT, valueOf, maxOf, statusOf, display, show, isChart
 import { Card, Chip, Stat, Pill, Ring, Gauge, Tabs, Seg, LineGraph, Modal, Promo, Empty } from "./ui";
 import { DeviceMap } from "./DeviceMap";
 import { timeAgo } from "./format";
+import { isAccountPaused } from "./billing";
 
 // The dashboard: one screen, a tab per component. Each tab lays its readings
 // out in the same slots (stat cards, a gauge, a big number and two pills), as
@@ -371,9 +372,13 @@ export function Dashboard({ onNavigate, tab: tabProp, onTabChange }) {
           {data.status === "error" && <Empty title="Couldn't load your readings">{data.error?.message}</Empty>}
           {data.status === "empty" && data.device && (
             <Empty title={`${data.device.device_name} is connected`}>
-              <span className="wait-line" role="status">
-                <span className="wait-dot" aria-hidden="true" /> Waiting for its first reading. This usually takes under a minute.
-              </span>
+              {isAccountPaused() ? (
+                <span className="wait-line" role="status">Readings are paused until you subscribe, so none are stored yet.</span>
+              ) : (
+                <span className="wait-line" role="status">
+                  <span className="wait-dot" aria-hidden="true" /> Waiting for its first reading. This usually takes under a minute.
+                </span>
+              )}
             </Empty>
           )}
         </Card>

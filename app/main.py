@@ -36,6 +36,8 @@ from app.api.v1 import home as home_router
 from app.api.v1 import processes as processes_router
 from app.api.v1 import apps as apps_router
 from app.api.v1 import owner as owner_router
+from app.api.v1 import billing as billing_router
+from app.services.billing import billing_watch
 from app.services.offline_watch import offline_watch
 from app.services.log_archive import log_archiver
 from app.api.v1 import fixes as fixes_router
@@ -50,6 +52,7 @@ async def lifespan(app: FastAPI):
     ingest_processor.start(settings.INGEST_WORKERS, settings.INGEST_QUEUE_SIZE)
     # Notice PCs that stop without shutting down normally (alert + email).
     offline_watch.start()
+    billing_watch.start()
     # Zip each day of the activity log before it is deleted at 7 days.
     log_archiver.start()
     # With REDIS_URL: receive live updates sent by the other API processes.
@@ -58,6 +61,7 @@ async def lifespan(app: FastAPI):
     yield
     # Graceful shutdown: finish queued alert checks, then close connections.
     await offline_watch.stop()
+    await billing_watch.stop()
     await log_archiver.stop()
     await ingest_processor.stop()
     await manager.stop_relay()
@@ -153,6 +157,7 @@ app.include_router(home_router.router, prefix="/api/v1")
 app.include_router(processes_router.router, prefix="/api/v1")
 app.include_router(apps_router.router, prefix="/api/v1")
 app.include_router(owner_router.router, prefix="/api/v1")
+app.include_router(billing_router.router, prefix="/api/v1")
 
 # --- DIAGNOSTICS ROUTES ---
 app.include_router(diagnostics_router.router, prefix="/api/v1")

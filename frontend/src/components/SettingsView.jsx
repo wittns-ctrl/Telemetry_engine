@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { User, Lock, Trash2, Calendar, Clock, ShieldCheck, Mail, KeyRound, Wrench } from "lucide-react";
+import { User, Lock, Trash2, Calendar, Clock, ShieldCheck, Mail, KeyRound, Wrench, CreditCard } from "lucide-react";
 import {
   updateProfile,
   changePassword,
@@ -10,6 +10,7 @@ import { Card, Head, Chip, Ico, Stat, Tabs, Field, Empty } from "./ui";
 import { cx, initialsFor } from "./format";
 import { FIX_LEVELS } from "./fixState";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { BillingView } from "./BillingView";
 
 // How much a fix level lets Lectio do on its own. Moving up asks first.
 const LEVEL_FREEDOM = { suggest: 0, always_ask: 1, standard: 2 };
@@ -24,6 +25,8 @@ const TABS = [
   { id: "password", label: "Password", icon: Lock },
   { id: "delete", label: "Delete account", icon: Trash2 },
 ];
+// Shown when the account has a trial or plan (billing on, not an owner).
+const BILLING_TAB = { id: "billing", label: "Billing", icon: CreditCard };
 
 function dateParts(value) {
   const date = value ? new Date(value) : null;
@@ -40,8 +43,11 @@ function StatusMessage({ status }) {
   return <p role={ok ? "status" : "alert"} className={cx("note", !ok && "w")}>{status.message}</p>;
 }
 
-export function SettingsView({ user, onUserUpdated, onSignedOut, onDirtyChange }) {
-  const [activeTab, setActiveTab] = useState("profile");
+export function SettingsView({ user, onUserUpdated, onSignedOut, onDirtyChange, openTab }) {
+  const [activeTab, setActiveTab] = useState(openTab?.tab || "profile");
+  // "Subscribe" elsewhere in the app opens Settings on the Billing tab.
+  useEffect(() => { if (openTab?.tab) setActiveTab(openTab.tab); }, [openTab]);
+  const tabs = user?.billing ? [TABS[0], BILLING_TAB, ...TABS.slice(1)] : TABS;
 
   // --- Personal information ---
   const savedName = user?.full_name || "";
@@ -255,7 +261,9 @@ export function SettingsView({ user, onUserUpdated, onSignedOut, onDirtyChange }
 
   return (
     <div className="page">
-      <Tabs label="Settings section" items={TABS} value={activeTab} onChange={setActiveTab} />
+      <Tabs label="Settings section" items={tabs} value={activeTab} onChange={setActiveTab} />
+
+      {activeTab === "billing" && user?.billing && <BillingView user={user} />}
 
       {activeTab === "profile" && (
         <>

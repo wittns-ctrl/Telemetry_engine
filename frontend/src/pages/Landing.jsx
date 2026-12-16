@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Cpu, Download,
   HardDrive, House, LayoutGrid, MemoryStick, MonitorSmartphone, MoreHorizontal, ShieldCheck, Stethoscope,
-  Thermometer, Workflow, Zap,
+  Thermometer, Workflow, Zap, Tag, Bell, Sparkles, MapPin, Check,
 } from 'lucide-react';
 import { SITE } from '../siteInfo';
+import { PLAN } from '../plan';
 import { AGENT_DOWNLOAD_URL } from '../services/api';
 import { LectioMark } from '../components/LectioMark';
 import { DashboardPreview } from './DashboardPreview';
@@ -298,6 +299,7 @@ const NAV_ITEMS = [
   { id: 'home', label: 'Home', icon: House },
   { id: 'features', label: 'Features', icon: LayoutGrid },
   { id: 'steps', label: 'How it works', short: 'Steps', icon: Workflow },
+  { id: 'pricing', label: 'Pricing', icon: Tag },
   { id: 'faq', label: 'FAQ', icon: CircleHelp },
 ];
 
@@ -381,7 +383,7 @@ function LiquidNav() {
 
       <div className="lp-chrome-end">
         <Link className="lp-login" to="/signin">Log in</Link>
-        <Link className="lp-signup" to="/signup">Sign up<span className="lp-signup-long">&nbsp;free</span></Link>
+        <Link className="lp-signup" to="/signup">Try<span className="lp-signup-long">&nbsp;it free</span></Link>
       </div>
     </header>
   );
@@ -420,7 +422,7 @@ const STACK = [
 ];
 
 const STEPS = [
-  { title: 'Create your free account', body: 'Sign up with email or Google. No credit card.' },
+  { title: 'Start your free trial', body: `Sign up with email or Google. ${PLAN.trialDays} days free, no credit card.` },
   { title: 'Install the agent', body: 'Run the Lectio agent on your Windows 10 or 11 PC and sign in once. Your PC adds itself.' },
   { title: 'Watch it live', body: 'Temperatures, load and memory stream to your dashboard as they happen.' },
   { title: 'Get warned', body: 'If a reading crosses a safe limit, an alert shows up in Lectio right away.' },
@@ -440,7 +442,9 @@ const FAQ = [
   {
     group: 'The basics',
     items: [
-      { q: 'Is Lectio really free?', a: 'Yes. Lectio is free to use, with no credit card and no limit on how many PCs you connect.' },
+      { q: 'How much does Lectio cost?', a: `${PLAN.monthly} a month, or ${PLAN.yearly} a year, for up to ${PLAN.maxPcs} PCs. Every account starts with a ${PLAN.trialDays}-day free trial, and you don't need a card for it. Payments are handled by Paddle, our reseller, which also sends your receipts.` },
+      { q: 'What happens when my trial ends?', a: `Subscribe in Settings and everything carries on. If you don't, your account becomes read-only: you can still sign in and see what's stored, but new readings and alerts stop. After 30 more days without a plan, your PCs and their data are deleted.` },
+      { q: 'Can I cancel?', a: 'Yes, any time, in Settings > Billing. Your plan keeps working until the end of the month or year you paid for. See the refund policy for refunds.' },
       { q: 'Which computers does it work on?', a: 'Windows 10 and Windows 11 desktops and laptops. Lectio reads the sensors your PC already has, so you don\'t need any extra hardware.' },
       { q: 'What does Lectio measure?', a: 'CPU and GPU temperature and load, memory use, power-supply voltage, and drive space and health. Each reading is saved with the time it was taken.' },
     ],
@@ -449,7 +453,7 @@ const FAQ = [
     group: 'Setting up',
     items: [
       { q: 'How do I connect my PC?', a: 'Run the Lectio agent on the PC and sign in once. It adds that PC to your account and starts sending readings, which show up under My Devices.' },
-      { q: 'How many PCs can I connect?', a: 'As many as you like. Each one gets its own page under My Devices.' },
+      { q: 'How many PCs can I connect?', a: `Up to ${PLAN.maxPcs} on one plan. Each one gets its own page under My PCs.` },
     ],
   },
   {
@@ -458,7 +462,7 @@ const FAQ = [
       { q: 'How do alerts work?', a: 'Every reading is checked against a safe limit, such as 90°C for a CPU. When a reading crosses it, an alert appears in your live monitor and on your dashboard straight away.' },
       { q: 'What is an AI diagnosis?', a: 'Open an alert under My Devices and press Diagnose. Lectio looks at the alert and your PC\'s readings from the few minutes around it, then explains the likely cause, how urgent it is, and what to do, step by step. It is written by AI (Google Gemini) and can be wrong, so check it before acting. If the AI is unavailable, you get Lectio\'s standard steps for that kind of alert instead, labelled as such.' },
       { q: 'Who can see my data?', a: 'Only you. Each account sees its own PCs, readings and alerts, and nothing from anyone else. We never sell your data.' },
-      { q: 'How long is my data kept?', a: 'Until you remove the PC or delete your account. Deleting either one permanently erases its readings and alerts.' },
+      { q: 'How long is my data kept?', a: 'Until you remove the PC or delete your account, or 30 days after your trial or plan ends without a new one. Deleting permanently erases the readings and alerts.' },
     ],
   },
 ];
@@ -591,7 +595,7 @@ export default function Landing() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'Lectio — free PC health monitoring for Windows';
+    document.title = 'Lectio — PC health monitoring for Windows';
     return () => { document.title = prev; };
   }, []);
 
@@ -609,14 +613,14 @@ export default function Landing() {
           <h1>Know the moment your PC <span className="lp-mark">runs too hot</span></h1>
           <p className="lp-lead">Lectio keeps an eye on your computer&apos;s temperatures, CPU and GPU load, memory and drives, and warns you as soon as something crosses a safe limit.</p>
           <div className="lp-actions">
-            <Link className="lp-btn lp-btn-dark" to="/signup">Create free account <ArrowRight size={16} /></Link>
+            <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial <ArrowRight size={16} /></Link>
             <a className="lp-btn lp-btn-soft" href={AGENT_DOWNLOAD_URL}>
               <Download size={16} /> Download for Windows
             </a>
             <a className="lp-btn lp-btn-soft" href="#steps">See how it works</a>
           </div>
           <ul className="lp-facts" aria-label="At a glance">
-            <li>Free to use</li>
+            <li>{PLAN.trialDays} days free</li>
             <li>Windows 10 &amp; 11</li>
             <li>No credit card</li>
           </ul>
@@ -644,7 +648,7 @@ export default function Landing() {
           <article className="lp-tile lp-tile-stats" style={{ '--d': '180ms' }}>
             <div>
               <h3>Price</h3>
-              <div className="lp-stat"><b>Free</b><span>No credit card, and no limit on how many PCs you connect</span></div>
+              <div className="lp-stat"><b>{PLAN.monthly}/mo</b><span>For up to {PLAN.maxPcs} PCs, after {PLAN.trialDays} days free with no credit card</span></div>
             </div>
             <div>
               <h3>Always up to date</h3>
@@ -665,7 +669,7 @@ export default function Landing() {
         <div className="lp-preview-copy">
           <h2>One dashboard for every PC you own</h2>
           <p>Totals, safe limits, recent alerts and a live health gauge, all on one clean screen.</p>
-          <Link className="lp-btn lp-btn-dark" to="/signup">Create free account <ArrowRight size={16} /></Link>
+          <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial <ArrowRight size={16} /></Link>
         </div>
       </section>
 
@@ -697,8 +701,8 @@ export default function Landing() {
         <div className="lp-rail-pin">
           <div className="lp-rail-head">
             <h2>Up and running in five steps</h2>
-            <p>No extra hardware and nothing to wire up. Just your Windows PC and a free account.</p>
-            <Link className="lp-btn lp-btn-dark" to="/signup">Create free account <ArrowRight size={16} /></Link>
+            <p>No extra hardware and nothing to wire up. Just your Windows PC and a free trial.</p>
+            <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial <ArrowRight size={16} /></Link>
           </div>
           <div className="lp-rail-window">
             <ol className="lp-rail-track">
@@ -730,6 +734,36 @@ export default function Landing() {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* PRICING — approved option B: monthly and yearly side by side. */}
+      <section className="lp-pricing" id="pricing" data-section>
+        <div className="lp-head">
+          <h2>Pick how you pay</h2>
+          <p>Same Lectio either way · {PLAN.trialDays} days free, no card needed</p>
+        </div>
+        <div className="lp-plans">
+          <article className="lp-plan">
+            <h3>Monthly</h3>
+            <p className="lp-plan-price"><b>{PLAN.monthly}</b><span>/ month</span></p>
+            <p className="lp-plan-sub">Cancel any time</p>
+            <Link className="lp-btn lp-btn-line" to="/signup">Start free trial</Link>
+          </article>
+          <article className="lp-plan is-best">
+            <h3>Yearly <span className="lp-plan-save">Save {PLAN.yearlySaving}</span></h3>
+            <p className="lp-plan-price"><b>{PLAN.yearly}</b><span>/ year</span></p>
+            <p className="lp-plan-sub">About {PLAN.yearlyPerMonth} a month</p>
+            <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial</Link>
+          </article>
+        </div>
+        <ul className="lp-plan-incl">
+          <li><MonitorSmartphone size={17} aria-hidden="true" />Up to {PLAN.maxPcs} PCs</li>
+          <li><Bell size={17} aria-hidden="true" />Alerts</li>
+          <li><Sparkles size={17} aria-hidden="true" />Lectio AI</li>
+          <li><MapPin size={17} aria-hidden="true" />Location</li>
+          <li><Check size={17} aria-hidden="true" />Everything else in Lectio</li>
+        </ul>
+        <p className="lp-plan-note">Prices in US dollars; tax is added where it applies. Payments by Paddle.</p>
       </section>
 
       {/* FAQ */}
@@ -770,8 +804,8 @@ export default function Landing() {
       <section className="lp-close">
         <div>
           <h2>Peace of mind for <span className="lp-mark" data-reveal>every PC</span> you own</h2>
-          <Link className="lp-btn lp-btn-dark" to="/signup">Create free account <ArrowRight size={16} /></Link>
-          <p className="lp-close-note">Free · Windows 10 &amp; 11 · No credit card</p>
+          <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial <ArrowRight size={16} /></Link>
+          <p className="lp-close-note">{PLAN.trialDays} days free · Windows 10 &amp; 11 · No credit card</p>
         </div>
       </section>
       </main>
@@ -781,10 +815,11 @@ export default function Landing() {
         <div className="lp-footer-orbs" aria-hidden="true"><i /><i /><i /></div>
         <div className="lp-footer-glass">
           <div className="lp-footer-row">
-            <span>Free PC health monitoring for Windows</span>
+            <span>PC health monitoring for Windows</span>
             <nav aria-label="Footer">
               <a href="#features">Features</a>
               <a href="#steps">How it works</a>
+              <a href="#pricing">Pricing</a>
               <a href="#faq">FAQ</a>
               <Link to="/signup">Sign up</Link>
               <Link to="/signin">Log in</Link>
@@ -793,6 +828,7 @@ export default function Landing() {
                 : <Link to="/privacy">Contact</Link>}
               <Link to="/privacy">Privacy</Link>
               <Link to="/terms">Terms</Link>
+              <Link to="/refunds">Refunds</Link>
             </nav>
           </div>
           <Wordmark />

@@ -15,6 +15,7 @@ from app.db.session import DOCUMENT_MODELS
 from app.models.daily_report import DailyReport
 from app.models.installed_apps import InstalledAppsDocument
 from app.models.user_activity import UserActivity
+from app.models.billing import BillingReceipt, PaddleEvent
 from app.models.email_verification import EmailVerification
 from app.models.fix import FixRequest, FixStatus
 from app.models.incident import Incident
@@ -31,6 +32,8 @@ from app.models.user import User, UserRole
 # Every collection the app has. counts_for looks in all of them, so a new one
 # fails these tests until make_user_with_data fills it and deletion erases it.
 ALL_MODELS = DOCUMENT_MODELS
+# Collections that never hold a person's data (handled webhooks: ids and types only).
+NO_USER_DATA = {PaddleEvent}
 
 
 @pytest.fixture
@@ -75,6 +78,7 @@ async def make_user_with_data(email: str) -> User:
     await DailyReport(user_id=user.id, device_id=device.id, day="2026-12-01").insert()
     await InstalledAppsDocument(user_id=user.id, device_id=device.id, apps=[{"name": "Game", "size_mb": 900.0}]).insert()
     await UserActivity(user_id=user.id).insert()
+    await BillingReceipt(paddle_transaction_id=f"txn_{uuid.uuid4().hex}", user_id=user.id, billed_at=now, total="5.00").insert()
     await Incident(user_id=user.id, device_id=device.id, went_silent_at=now).insert()
     await AiScript(user_id=user.id, device_id=device.id, alert_id=device.id, summary="s", script="Get-Date",
                    sha256="0" * 64).insert()
@@ -98,7 +102,7 @@ async def counts_for(user: User) -> dict:
     return {
         model.get_collection_name(): await model.get_pymongo_collection().count_documents(
             {("_id" if model is User else "user_id"): {"$in": ids}})
-        for model in ALL_MODELS
+        for model in ALL_MODELS if model not in NO_USER_DATA
     }
 
 

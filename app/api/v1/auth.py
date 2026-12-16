@@ -46,7 +46,8 @@ from app.core.security import (
 from app.core.config import settings
 from app.api.deps import get_current_user, is_owner
 from app.core.cache import cache, user_key
-from app.services import account_events
+from app.services import account_events, billing
+from app.models.billing import BillingReceipt
 from app.services.email import email_service, send_in_background
 from beanie import PydanticObjectId
 
@@ -193,6 +194,7 @@ def user_response(user: User) -> UserResponse:
         fix_level=user.fix_level,
         has_password=bool(user.hashed_password),
         is_owner=is_owner(user),
+        billing=billing.access(user),
     )
 
 
@@ -579,6 +581,9 @@ async def delete_account(
     user_oid = current_user.id
     user_id = str(user_oid)
 
+    # Stop the plan first, so a deleted account is never charged again.
+    await billing.cancel_now(current_user)
+
     # Stop new sessions first, then cut live connections.
     sessions = await RefreshToken.find(RefreshToken.user_id == user_id).delete()
 
@@ -594,6 +599,7 @@ async def delete_account(
     await DailyReport.find(DailyReport.user_id == user_oid).delete()
     await InstalledAppsDocument.find(InstalledAppsDocument.user_id == user_oid).delete()
     await UserActivity.find(UserActivity.user_id == user_oid).delete()
+    await BillingReceipt.find(BillingReceipt.user_id == user_oid).delete()
     await Incident.find(Incident.user_id == user_oid).delete()
     await AiScript.find(AiScript.user_id == user_oid).delete()
     alerts = await AnomalyAlertDocument.find(AnomalyAlertDocument.user_id == user_oid).delete()

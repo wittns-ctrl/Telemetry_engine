@@ -16,6 +16,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
+from app.services.billing import require_full_use
 from app.api.deps import get_current_user
 from app.api.v1.fixes import FixOut, _announce, _audit, _expire_stale, _fix_budget, _oid, _out, _own_device
 from app.core.config import settings
@@ -70,6 +71,7 @@ def _show(s: AiScript, user: User, device: Device) -> AiScriptOut:
 @router.post("/devices/{device_id}/alerts/{alert_id}/ai-script", response_model=AiScriptOut,
              summary="Ask Lectio AI for a Script")
 async def write_script(device_id: str, alert_id: str, current_user: User = Depends(get_current_user)):
+    require_full_use(current_user)
     device = await _own_device(device_id, current_user)
     alert = await AnomalyAlertDocument.get(_oid(alert_id, "alert"))
     if not alert or alert.device_id != device.id or alert.user_id != current_user.id:

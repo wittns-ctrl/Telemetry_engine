@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { onFeed } from "../services/feed";
+import { isAccountPaused } from "./billing";
 
 /**
  * Whether a PC is reporting, and if not why (approved option A: a dark banner
@@ -52,6 +53,11 @@ export function usePcState(device, lastReadingAt) {
   const since = fromFeed ? fromFeed.since : device.status_since;
   const last = lastReadingAt ? new Date(lastReadingAt).getTime() : 0;
   const fresh = last && now - last < STALE_MS;
+  // The trial ended without a plan: the server stores nothing new.
+  if (isAccountPaused() && !fresh) {
+    return { paused: true, status: "billing", title: `${device.device_name}'s readings are paused`,
+      text: "Your free trial has ended, so new readings and alerts aren't stored. Subscribe in Settings > Billing to start them again." };
+  }
   // Online and uploading the readings it saved while it was offline.
   if (status === "catching_up") {
     const left = fromFeed?.backlog ?? device.backlog ?? 0;
