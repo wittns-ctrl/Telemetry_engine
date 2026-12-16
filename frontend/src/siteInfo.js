@@ -9,5 +9,5 @@ export const SITE = {
   emailProvider: 'SendLiberty (using Gmail)', // who sends verification and reset emails, e.g. 'Brevo' or 'Amazon SES'
   logRetention: '7 days', // the activity log (sign-ins, alerts, fixes) expires after this
   governingLaw: 'Rwanda', // e.g. 'Rwanda' or 'England and Wales'
-  lastUpdated: '15 December 2026',
+  lastUpdated: '16 December 2026',
 };

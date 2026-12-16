@@ -1,4 +1,6 @@
 import os
+from datetime import datetime
+from typing import Literal, Optional
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings , SettingsConfigDict
@@ -60,6 +62,26 @@ class Settings(BaseSettings):
     # emails may open it, comma-separated. Empty: nobody. Separate from the
     # "admin" role, which can also see every PC's data.
     OWNER_EMAILS: str = ""
+
+    # Subscriptions (Paddle). Off until the Paddle account is approved and the
+    # keys below are set: with BILLING_ENABLED false everyone keeps full use,
+    # as before. Owners (OWNER_EMAILS) never pay.
+    BILLING_ENABLED: bool = False
+    # Accounts made before this moment get their trial from here, not from the
+    # day they joined (otherwise they'd be locked out the day billing starts).
+    BILLING_STARTS_AT: Optional[datetime] = None
+    TRIAL_DAYS: int = 14
+    PLAN_MAX_PCS: int = 3
+    # After this many days without a paid plan, the PCs and their data are removed.
+    UNPAID_DELETE_DAYS: int = 30
+    PLAN_PRICE_MONTHLY: str = "$5"
+    PLAN_PRICE_YEARLY: str = "$50"
+    PADDLE_ENV: Literal["sandbox", "production"] = "sandbox"
+    PADDLE_API_KEY: str = ""          # server-side; Paddle > Developer tools > Authentication
+    PADDLE_CLIENT_TOKEN: str = ""     # public; for Paddle.js checkout on the website
+    PADDLE_WEBHOOK_SECRET: str = ""   # the notification destination's secret key
+    PADDLE_PRICE_MONTHLY: str = ""    # pri_... ids of the two prices of the Lectio product
+    PADDLE_PRICE_YEARLY: str = ""
     # The email waits longer than the alert, so a short drop (a bad connection)
     # never reaches the inbox; one "stopped reporting" email per PC in
     # OFFLINE_EMAIL_EVERY_HOURS; "back online" only after an outage this long.

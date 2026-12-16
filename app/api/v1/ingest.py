@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.core.security import hash_token
 from app.models.telemetry import Device, TelemetrySnapshot, telemetry_retention_seconds
 from app.schemas.api import TelemetryIngestResponse
+from app.services.billing import device_may_report
 from app.services.ingest_processor import Job, ingest_processor
 from app.services.pc_status import note_backlog
 from app.services.telemetry_store import store_readings
@@ -90,6 +91,10 @@ async def ingest_snapshot(
     device: Device = Depends(get_ingest_device),
 ):
     _check_storage_entries(snapshot)
+    if not await device_may_report(device):
+        # The account's trial ended without a plan: accepted (so the agent
+        # doesn't keep it) but not stored or checked (app/services/billing.py).
+        return TelemetryIngestResponse(snapshot_id=None, alerts_triggered=0)
 
     # Trust the agent's clock only within a small window.
     now = datetime.now(timezone.utc)
@@ -160,6 +165,9 @@ async def ingest_batch(
     batch: IngestBatch,
     device: Device = Depends(get_ingest_device),
 ):
+    if not await device_may_report(device):
+        # No trial or plan: accepted so the agent drops them, but not stored.
+        return IngestBatchResponse(status="paused", received=len(batch.readings), stored=0, duplicates=0, too_old=0)
     now = datetime.now(timezone.utc)
     oldest_allowed = now - timedelta(seconds=telemetry_retention_seconds())
     readings: list[tuple[str, TelemetrySnapshot]] = []

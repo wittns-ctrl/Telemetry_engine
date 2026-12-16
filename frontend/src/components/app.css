@@ -99,6 +99,16 @@
   .nav button.on > i { background: var(--green); color: var(--ink); }
   .acct { margin-top: auto; padding-top: calc(12 * var(--u)); }
   .acct .cap { margin-top: 0; }
+  /* Free-trial card (approved option B) and its slim-rail ring. */
+  .trial-card { display: grid; gap: calc(4 * var(--u)); margin-bottom: calc(12 * var(--u)); padding: calc(7 * var(--u)); border-radius: calc(10 * var(--u)); background: var(--charcoal); }
+  .trial-card b { font-size: max(12px, calc(6.2 * var(--u))); font-weight: 600; color: #fff; }
+  .trial-card small { font-size: var(--fs-1); color: var(--ink-300); }
+  .trial-bar { display: block; height: 5px; border-radius: 9px; background: var(--ink-600); overflow: hidden; }
+  .trial-bar i { display: block; height: 100%; border-radius: 9px; background: var(--green); }
+  .trial-card button { margin-top: calc(3 * var(--u)); height: calc(17 * var(--u)); min-height: 32px; border-radius: 999px; background: #fff; font-size: max(12px, calc(5.8 * var(--u))); font-weight: 600; color: var(--ink); transition: background-color 0.15s; }
+  .trial-card button:hover { background: var(--green); }
+  .trial-ring { display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(22 * var(--u)); min-width: 32px; min-height: 32px; margin: 0 auto calc(10 * var(--u)); border-radius: 50%; background: conic-gradient(var(--green) var(--left), var(--ink-600) 0); }
+  .trial-ring span { display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; background: var(--ink); font-size: 11px; font-weight: 700; color: #fff; }
   .who { display: flex; align-items: center; gap: calc(4 * var(--u)); }
   .who-btn { display: flex; align-items: center; gap: calc(6 * var(--u)); flex: 1; min-width: 0; padding: calc(3 * var(--u)) calc(4 * var(--u)); border-radius: calc(8 * var(--u)); text-align: left; }
   .who-btn:hover, .out-btn:hover { background: rgba(255, 255, 255, 0.07); }
@@ -286,6 +296,26 @@
   .dash svg { width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
   .note { padding: calc(6 * var(--u)) calc(8 * var(--u)); border-radius: calc(6 * var(--u)); background: var(--green-pale); font-size: var(--fs-2); font-weight: 500; color: var(--green-deep); }
   .note.w { background: var(--rose-soft); color: var(--rose-text); }
+
+  /* Settings > Billing (approved option A) */
+  .bill-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: calc(8 * var(--u)); }
+  .bill-top .sub { margin-top: calc(2 * var(--u)); }
+  .bill-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: calc(8 * var(--u)); }
+  .bill-receipts { margin: 0; padding: 0; list-style: none; }
+  .bill-receipts li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: calc(6 * var(--u)); padding: calc(5 * var(--u)) 0; border-top: 1px solid var(--line); font-size: var(--fs-2); }
+  .bill-receipts li:first-child { border-top: 0; }
+  .bill-pdf { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; border-radius: 6px; font-size: var(--fs-2); font-weight: 600; color: var(--green-dark); }
+  .bill-pdf:hover { background: var(--green-pale); }
+  .bill-pdf svg { width: 14px; height: 14px; }
+  .bill-cancel { min-height: 28px; padding: 0 4px; font-size: var(--fs-2); font-weight: 600; color: var(--rose-text); }
+  .bill-cancel:hover { text-decoration: underline; }
+  .bill-foot { display: flex; align-items: center; gap: 6px; }
+  .bill-foot svg { width: 14px; height: 14px; flex: none; }
+
+  /* The paused account's banner (approved option A) */
+  .bill-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); border: 1px solid var(--rose-line); border-radius: calc(8 * var(--u)); background: var(--rose-soft); color: var(--rose-text); font-size: var(--fs-2); }
+  .bill-banner b { font-weight: 700; }
+  .bill-banner .bk { flex: none; }
   .empty { display: grid; place-items: center; align-content: center; gap: calc(4 * var(--u)); flex: 1; padding: calc(16 * var(--u)) calc(10 * var(--u)); text-align: center; font-size: var(--fs-2); color: var(--ink-500); }
   .empty b { font-size: var(--fs-4); color: var(--ink); }
   .num { display: grid; place-items: center; flex: none; width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: calc(6 * var(--u)); background: var(--ink); font-size: calc(6.4 * var(--u)); font-weight: 700; color: #fff; }
@@ -1026,7 +1056,7 @@
        than squeezing the controls into a narrow column. */
     .hd { flex-wrap: wrap; row-gap: calc(4 * var(--u)); }
     .hd > .r { flex-wrap: wrap; justify-content: flex-end; }
-    .g2, .g3, .g4 { grid-template-columns: minmax(0, 1fr); }
+    .g2, .g3, .g4, .bill-grid { grid-template-columns: minmax(0, 1fr); }
     /* Narrow tables keep only the reading, its value and its status. */
     .hide-sm { display: none; }
     .stat .bars { display: none; }

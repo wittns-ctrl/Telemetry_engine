@@ -34,6 +34,7 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
+from app.services.billing import require_full_use
 from app.api.deps import get_current_user, load_user
 from app.api.v1.ingest import get_ingest_device
 from app.core.config import settings
@@ -229,6 +230,7 @@ async def _own_request(request_id: str, user: User) -> FixRequest:
 
 async def _fix_budget(current_user: User = Depends(get_current_user)) -> User:
     """A stricter, per-user limit for making a PC do something (run or undo a fix)."""
+    require_full_use(current_user)  # not on a paused (unpaid) account
     if settings.RATE_LIMIT_ENABLED:
         decision = limiter.hit(f"fix:{current_user.id}", settings.RATE_LIMIT_FIX_PER_MINUTE)
         if not decision.allowed:

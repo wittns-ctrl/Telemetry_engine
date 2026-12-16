@@ -12,6 +12,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from beanie import PydanticObjectId
 
+from app.services.billing import require_full_use
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.services.ai_diagnostic_service import ai_diagnostic_service
@@ -49,6 +50,7 @@ async def analyze_diagnostic(
     Raises:
         HTTPException: If alert not found, doesn't belong to user, or analysis fails
     """
+    require_full_use(current_user)
     try:
         user_id = str(current_user.id)
         

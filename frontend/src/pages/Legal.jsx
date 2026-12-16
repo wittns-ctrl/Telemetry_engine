@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { LectioMark } from '../components/LectioMark';
 import { SITE } from '../siteInfo';
+import { PLAN } from '../plan';
 import './legal.css';
 
 // Business details live in src/siteInfo.js (shared with the landing footer).
@@ -57,6 +58,7 @@ function LegalPage({ title, intro, children }) {
         <nav aria-label="Legal">
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
+          <Link to="/refunds">Refunds</Link>
           <Link to="/signin">Log in</Link>
         </nav>
       </footer>
@@ -159,6 +161,12 @@ export function PrivacyPage() {
         <li><b>Email delivery:</b> account and alert emails are sent through <Fill value={LEGAL.emailProvider} label="email provider" />, which receives your email address and the message.</li>
         <li><b>Google:</b> only if you choose to sign in with Google.</li>
         <li>
+          <b>Payments:</b> Paddle.com, our reseller and merchant of record, runs the checkout and takes payments. Paddle
+          receives your email address and the payment and billing details you give it, under its own privacy policy. From
+          Paddle we receive your plan, its status and dates, receipt amounts, and your card&apos;s brand, last four digits
+          and expiry date. We never see or store your full card number.
+        </li>
+        <li>
           <b>Google (Gemini API):</b> when a diagnostic report or fix advice is generated for an alert, we send Google the
           alert details, a summary of that machine&apos;s readings from the five minutes around it, and the device&apos;s
           internal ID. When you ask Lectio AI for a script, we also send the machine&apos;s Windows version and the names of
@@ -178,6 +186,11 @@ export function PrivacyPage() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Your account details, machines and alerts are kept while your account is open.</li>
+        <li>
+          If your free trial or plan ends and you don&apos;t subscribe within 30 days, your machines and their readings,
+          alerts and other data are deleted. Your account itself stays, so you can subscribe again.
+        </li>
+        <li>Receipts are kept while your account is open. Paddle keeps its own payment records as the law requires.</li>
         <li>Detailed readings are kept for 7 days. Hourly summaries are kept for 90 days and daily summaries for 2 years.</li>
         <li>
           Security records are kept for <Fill value={LEGAL.logRetention} label="retention period" />. A compressed copy of
@@ -270,11 +283,33 @@ export function TermsPage() {
         Check them before acting on them, and take care when working inside any machine.
       </p>
 
-      <h2>6. Price</h2>
-      <p>
-        Lectio is currently free. If we introduce paid plans, we will tell you in advance, and nothing you are already
-        using will start costing money without your agreement.
-      </p>
+      <h2>6. Plans, trial and payment</h2>
+      <ul>
+        <li>
+          Every new account starts with a {PLAN.trialDays}-day free trial with full use of Lectio. You don&apos;t need to
+          give a card for it, and it doesn&apos;t turn into a paid plan by itself.
+        </li>
+        <li>
+          After the trial, Lectio costs {PLAN.monthly} a month or {PLAN.yearly} a year, plus tax where it applies, for up
+          to {PLAN.maxPcs} machines. The plan renews automatically at the end of each month or year until you cancel it.
+        </li>
+        <li>
+          Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all
+          our orders. Paddle provides all customer service inquiries and handles returns.
+        </li>
+        <li>
+          You can cancel at any time in Settings &gt; Billing. Your plan keeps working until the end of the period you
+          paid for, and you won&apos;t be charged again. See our <Link to="/refunds">Refund Policy</Link> for refunds.
+        </li>
+        <li>
+          Without a trial or plan, your account becomes read-only: you can sign in and see what is stored, but new
+          readings are not stored, and alerts, AI diagnostics and fixes stop. After 30 days without a plan, your machines
+          and their data are deleted.
+        </li>
+        <li>
+          If we change the price, we will tell you at least 30 days before it applies to you, and you can cancel before then.
+        </li>
+      </ul>
 
       <h2>7. Availability and changes</h2>
       <p>
@@ -284,8 +319,8 @@ export function TermsPage() {
 
       <h2>8. Ending your account</h2>
       <p>
-        You can stop using Lectio and delete your account at any time. We may end or suspend your account if you seriously
-        or repeatedly break these terms.
+        You can stop using Lectio and delete your account at any time. Deleting your account also cancels your plan
+        straight away. We may end or suspend your account if you seriously or repeatedly break these terms.
       </p>
 
       <h2>9. Disclaimers and liability</h2>
@@ -309,6 +344,47 @@ export function TermsPage() {
 
       <h2>12. Contact</h2>
       <p>Questions about these terms: <Contact />.</p>
+    </LegalPage>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Refund policy (Paddle asks for one before approving payments)      */
+/* ------------------------------------------------------------------ */
+export function RefundPage() {
+  return (
+    <LegalPage
+      title="Refund Policy"
+      intro="We want you to pay for Lectio only if it is useful to you. This is how refunds work."
+    >
+      <h2>Try it first</h2>
+      <p>
+        Every account starts with a {PLAN.trialDays}-day free trial with full use of Lectio and no card needed, so you can
+        see whether it suits you before paying anything.
+      </p>
+
+      <h2>14-day refunds</h2>
+      <p>
+        If you are not happy with Lectio, you can ask for a full refund within 14 days of any payment, monthly or yearly.
+        You don&apos;t need to give a reason. The refund goes back to the card or account you paid with.
+      </p>
+
+      <h2>How to ask</h2>
+      <p>
+        Payments are taken by Paddle.com, our reseller and merchant of record. To ask for a refund, reply to the receipt
+        email Paddle sent you, or use the link in it to contact Paddle, or email us at <Contact /> with the email address
+        of your Lectio account. Refunds usually reach you within 5 to 10 working days, depending on your bank.
+      </p>
+
+      <h2>Cancelling</h2>
+      <p>
+        You can cancel at any time in Settings &gt; Billing. Cancelling stops future payments; your plan keeps working until
+        the end of the month or year you paid for. After 14 days from a payment, that payment is not refunded, except where
+        the law where you live says otherwise.
+      </p>
+
+      <h2>Contact</h2>
+      <p>Questions about refunds: <Contact />.</p>
     </LegalPage>
   );
 }

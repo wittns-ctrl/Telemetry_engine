@@ -33,9 +33,10 @@ logger = logging.getLogger(__name__)
 
 
 async def remove_device(device: Device, by: str) -> None:
-    """Delete the PC and everything it sent. by: "owner" (website) or "pc" (agent uninstalled)."""
+    """Delete the PC and everything it sent. by: "owner" (website), "pc" (agent
+    uninstalled) or "unpaid" (no plan for UNPAID_DELETE_DAYS, app/services/billing.py)."""
     user_id, device_id = device.user_id, device.id
-    if by == "owner" and device.ingest_key_hash:
+    if by in ("owner", "unpaid") and device.ingest_key_hash:
         await RemovedDevice(ingest_key_hash=device.ingest_key_hash, user_id=user_id,
                             device_name=device.device_name).insert()
     await anomaly_engine.clear_device_state(str(user_id), str(device_id))

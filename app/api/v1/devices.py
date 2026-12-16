@@ -14,6 +14,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from beanie import PydanticObjectId
 
+from app.services.billing import check_pc_limit
 from app.api.deps import get_current_user
 from app.models.user import User, UserRole
 from app.models.rollup import TelemetryRollupDocument
@@ -95,6 +96,7 @@ async def register_device(
             status_code=status.HTTP_409_CONFLICT,
             detail="This machine is already registered to another account",
         )
+    await check_pc_limit(current_user, body.system_uuid)
 
     device = await StorageService.register_or_get_device(
         user_id=user_id,

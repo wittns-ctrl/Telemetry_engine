@@ -3,6 +3,7 @@ import { LogOut, ChevronLeft, ChevronRight, ChevronDown, Menu, SlidersHorizontal
 import { LectioMark } from './LectioMark';
 import { initialsFor } from './format';
 import { MAIN_ITEMS, ADVANCED_ITEMS, OTHER_ITEMS, OWNER_ITEM } from './navItems';
+import { PLAN } from '../plan';
 
 const ADVANCED_KEY = 'lectio-advanced-open';
 const loadAdvanced = () => {
@@ -38,6 +39,36 @@ function NavButton({ item, active, onSelect, slim, count = 0 }) {
 }
 
 /**
+ * The free-trial card at the foot of the sidebar (approved option B): days
+ * left, a bar that empties, and Subscribe (opens Settings > Billing). On the
+ * slim rail it shrinks to a ring with the number of days.
+ */
+function TrialCard({ billing, onSubscribe, slim }) {
+  const left = billing.days_left ?? 0;
+  const shareLeft = Math.max(0, Math.min(1, left / PLAN.trialDays));
+  const label = `${left} ${left === 1 ? 'day' : 'days'} left in your free trial`;
+  if (slim) {
+    return (
+      <button type="button" className="trial-ring" onClick={onSubscribe} aria-label={`${label}. Subscribe`} title={label}
+        style={{ '--left': `${shareLeft * 100}%` }}>
+        <span aria-hidden="true">{left}</span>
+      </button>
+    );
+  }
+  return (
+    <div className="trial-card">
+      <b>Free trial</b>
+      <span className="trial-bar" role="progressbar" aria-label="Trial days left" aria-valuemin={0}
+        aria-valuemax={PLAN.trialDays} aria-valuenow={left}>
+        <i style={{ width: `${shareLeft * 100}%` }} />
+      </span>
+      <small>{left} of {PLAN.trialDays} days left</small>
+      <button type="button" onClick={onSubscribe}>Subscribe</button>
+    </div>
+  );
+}
+
+/**
  * The app's black sidebar. Full: logo, labelled menu and the signed-in account.
  * Slim: the same items as an icon rail. The button beside the logo switches
  * between the two.
@@ -45,7 +76,7 @@ function NavButton({ item, active, onSelect, slim, count = 0 }) {
  * On phones and small tablets it is a top bar with the logo and a menu button;
  * the button opens the full menu over the page.
  */
-export const Sidebar = ({ activeNav = 'dashboard', setActiveNav, onLogout, user, expanded = true, onToggle, alertsCount = 0 }) => {
+export const Sidebar = ({ activeNav = 'dashboard', setActiveNav, onLogout, user, expanded = true, onToggle, alertsCount = 0, onSubscribe }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   // The expert pages stay folded away unless opened (or one of them is showing).
   const [advancedOpen, setAdvancedOpen] = useState(loadAdvanced);
@@ -155,6 +186,9 @@ export const Sidebar = ({ activeNav = 'dashboard', setActiveNav, onLogout, user,
       <nav className="nav nav-other" aria-label="Settings">{(user?.is_owner ? [OWNER_ITEM, ...OTHER_ITEMS] : OTHER_ITEMS).map(item)}</nav>
 
       <div className="acct">
+        {user?.billing?.state === 'trialing' && (
+          <TrialCard billing={user.billing} slim={slim} onSubscribe={() => { setMenuOpen(false); onSubscribe?.(); }} />
+        )}
         <h2 className="cap">User account</h2>
         <div className="who">
           <button
