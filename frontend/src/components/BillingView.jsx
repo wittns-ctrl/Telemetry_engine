@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CreditCard, Download, Receipt, Sparkles } from "lucide-react";
+import { CreditCard, Download, Receipt } from "lucide-react";
 import { fetchBilling, fetchReceiptPdf, openBillingPortal, switchToYearly } from "../services/api";
 import { Card, Chip, Head, Empty } from "./ui";
 import { PLAN } from "../plan";
@@ -209,10 +209,6 @@ export function BillingView({ user }) {
           </button>
         </div>
       )}
-      <p className="sub bill-foot">
-        <Sparkles strokeWidth={1.9} aria-hidden="true" />
-        Payments are handled by Paddle, our reseller. Prices are in US dollars; tax is added where it applies.
-      </p>
     </div>
   );
 }
