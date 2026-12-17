@@ -309,8 +309,6 @@
   .bill-pdf svg { width: 14px; height: 14px; }
   .bill-cancel { min-height: 28px; padding: 0 4px; font-size: var(--fs-2); font-weight: 600; color: var(--rose-text); }
   .bill-cancel:hover { text-decoration: underline; }
-  .bill-foot { display: flex; align-items: center; gap: 6px; }
-  .bill-foot svg { width: 14px; height: 14px; flex: none; }
 
   /* The paused account's banner (approved option A) */
   .bill-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); border: 1px solid var(--rose-line); border-radius: calc(8 * var(--u)); background: var(--rose-soft); color: var(--rose-text); font-size: var(--fs-2); }
