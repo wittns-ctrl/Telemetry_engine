@@ -746,13 +746,13 @@ export default function Landing() {
           <article className="lp-plan">
             <h3>Monthly</h3>
             <p className="lp-plan-price"><b>{PLAN.monthly}</b><span>/ month</span></p>
-            <p className="lp-plan-sub">Cancel any time</p>
+            <p className="lp-plan-sub">Cancel any time<br />Renews automatically until you cancel</p>
             <Link className="lp-btn lp-btn-line" to="/signup">Start free trial</Link>
           </article>
           <article className="lp-plan is-best">
             <h3>Yearly <span className="lp-plan-save">Save {PLAN.yearlySaving}</span></h3>
             <p className="lp-plan-price"><b>{PLAN.yearly}</b><span>/ year</span></p>
-            <p className="lp-plan-sub">About {PLAN.yearlyPerMonth} a month</p>
+            <p className="lp-plan-sub">About {PLAN.yearlyPerMonth} a month<br />Renews automatically until you cancel</p>
             <Link className="lp-btn lp-btn-dark" to="/signup">Start free trial</Link>
           </article>
         </div>
