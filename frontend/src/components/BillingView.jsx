@@ -46,13 +46,16 @@ function ChoosePlan({ billing, user, onError }) {
           {" "}{billing.pcs_used} of {billing.max_pcs} PCs used.
         </p>
       </div>
-      <div className="row wrap" style={{ gap: "calc(4 * var(--u))" }}>
-        <button type="button" className="bk ol" onClick={() => subscribe("month")} disabled={busy !== null}>
-          {busy === "month" ? "Opening…" : `Monthly · ${PLAN.monthly}`}
-        </button>
-        <button type="button" className="bk" onClick={() => subscribe("year")} disabled={busy !== null}>
-          {busy === "year" ? "Opening…" : `Yearly · ${PLAN.yearly} (save ${PLAN.yearlySaving})`}
-        </button>
+      <div>
+        <div className="row wrap" style={{ gap: "calc(4 * var(--u))" }}>
+          <button type="button" className="bk ol" onClick={() => subscribe("month")} disabled={busy !== null}>
+            {busy === "month" ? "Opening…" : `Monthly · ${PLAN.monthly}`}
+          </button>
+          <button type="button" className="bk" onClick={() => subscribe("year")} disabled={busy !== null}>
+            {busy === "year" ? "Opening…" : `Yearly · ${PLAN.yearly} (save ${PLAN.yearlySaving})`}
+          </button>
+        </div>
+        <p className="sub">Renews automatically until you cancel.</p>
       </div>
     </Card>
   );
